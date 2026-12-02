@@ -15,6 +15,7 @@ Copy-paste text for Play Console. Character limits are Play's.
 Truckie keeps your delivery and pickup stops in order and hands Google Maps or Waze one stop at a time, so the map never shuffles your run or inserts stops mid-route.
 
 • Add stops by address, coordinates or a pasted Google Maps link. New stops always go on the end.
+• Say your stops: tap the mic once and talk. "Pick up 12 Smith St, delivery 40 King Rd" adds both, in order, hands-free until you say "done".
 • Hold and drag to reorder, or tap Optimize to chain the stops nearest-next by road.
 • One tap per stop: "That one's done! Let's ride!" strikes it off (restorable) and navigation to the next stop opens after 5 seconds.
 • Optional auto-complete on arrival: stop at the next drop for the time you choose and Truckie ticks it off for you.
@@ -43,9 +44,16 @@ No account, no ads, no tracking. Your stops stay on your phone.
 - Data types:
   - **Location > Precise location** and **Approximate location:** Collected, not shared. Processed
     ephemerally: **Yes**. Required. Purpose: **App functionality**.
-  - **Personal info > Address** (addresses you type): Collected, not shared. Processed ephemerally: **Yes**.
+  - **Personal info > Address** (addresses you type or say): Collected, not shared. Processed ephemerally: **Yes**.
     Required. Purpose: **App functionality**.
+  - **Audio > Voice or sound recordings:** **Not collected.** Reason: Truckie never receives audio, only
+    the text Android's own speech service returns, and Play's rules count only data your app (or a
+    library inside it) sends off the phone. The privacy policy still says the phone's speech service may
+    send audio to Google, which is the honest bit. If a reviewer ever pushes back, switch this to
+    Collected, not shared, ephemeral, optional, App functionality.
 - Everything else: not collected.
+- Why "not shared": Photon and OSRM only answer the request (Play calls these service providers), and
+  handing an address to Google Maps/Waze on the phone is the user's own action.
 
 ### Permissions declarations Play asks about
 
@@ -54,15 +62,21 @@ No account, no ads, no tracking. Your stops stay on your phone.
   on screen to tick off the next delivery stop once the driver has stopped there. A notification shows
   the whole time, with a Turn off button." Play asks for a short video link: record the phone screen
   turning on Auto-complete, the notification appearing, and a stop ticking off (an unlisted YouTube link is fine).
-- **Display over other apps** (`SYSTEM_ALERT_WINDOW`): used only for "Open Maps by itself" (opens
-  navigation to the next stop hands-free). Off until the driver turns it on.
-- Not in the Play build: `REQUEST_INSTALL_PACKAGES` (the GitHub updater is removed from Play builds).
+- **Display over other apps** (`SYSTEM_ALERT_WINDOW`): no form, but it shows on the listing. Used only for
+  "Open Maps by itself" (opens navigation to the next stop hands-free). Off until the driver turns it on.
+- **Microphone** (`RECORD_AUDIO`): no form. Asked for only when the driver taps 🎤.
+- Not in the Play build, so no form needed:
+  - `REQUEST_INSTALL_PACKAGES` (the GitHub updater is removed from Play builds).
+  - The **Accessibility service** (v0.11 split-screen helper). Play only allows it for disability support
+    or after a declaration review that apps like this often fail. The GitHub APK keeps it.
+- No background location (`ACCESS_BACKGROUND_LOCATION`), so no location declaration form.
 
 ## Advanced settings > Form factors
 
 Add form factor **Android Auto**. Truckie declares the car app category `POI` and hands navigation to the
-car's navigation app. Car app quality review does not block the **internal testing** track; it becomes
-blocking only for open testing and production.
+car's navigation app. Car app quality review does not block internal or closed testing; it becomes
+blocking only for open testing and production. Google reviews the car screens by hand, so expect a
+round or two of feedback (usually about driver distraction: short text, few taps).
 
 ## Graphics (only needed before open testing or production)
 

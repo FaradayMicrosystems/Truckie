@@ -120,3 +120,48 @@ jobs:
           fi
           gh release create "$TAG" "truckie-$TAG.apk" "truckie-$TAG-play.aab" --target "$GITHUB_SHA" --latest \
             --title "Truckie $TAG" --notes-file notes.md
+
+      # Google Play upload (any FaradayMicrosystems app: copy these two steps, change packageName).
+      # Runs only after a push to main/experimental, and only once the repository secret
+      # PLAY_SERVICE_ACCOUNT_JSON is set (see docs/google-play/PLAYBOOK.md). Without it, nothing changes.
+      #   experimental -> Internal testing, rolled out straight away (you and your testers).
+      #   main         -> the track in repository variable PLAY_MAIN_TRACK, default "alpha" (= Closed testing).
+      #                   Set it to "production" once Play grants production access: production uploads
+      #                   land as a DRAFT, so a human still presses "Send for review" in Play Console.
+      # versionCode is the GitHub run number, so every upload is higher than the last.
+      - name: Pick Google Play track
+        id: play
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/experimental') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          HAS_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+          MAIN_TRACK: ${{ vars.PLAY_MAIN_TRACK || 'alpha' }}
+          LANG_CODE: ${{ vars.PLAY_LANGUAGE }}
+        run: |
+          if [ "$HAS_KEY" != "true" ]; then echo "No PLAY_SERVICE_ACCOUNT_JSON secret: skipping the Play upload."; echo "upload=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$GITHUB_REF_NAME" = "experimental" ]; then TRACK=internal; else TRACK="$MAIN_TRACK"; fi
+          if [ "$TRACK" = "production" ]; then STATUS=draft; else STATUS=completed; fi
+          echo "upload=true" >> "$GITHUB_OUTPUT"
+          echo "track=$TRACK" >> "$GITHUB_OUTPUT"
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          # "What's new" text from this version's CHANGELOG section, cut to Play's 500 characters.
+          # Only when PLAY_LANGUAGE (the listing's default language, e.g. en-AU) is set, because Play
+          # refuses notes in a language the listing doesn't have.
+          if [ -n "$LANG_CODE" ]; then
+            BASE=$(sed -n 's/^val baseVersionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+            mkdir -p whatsnew
+            awk -v h="## v${BASE%[abce]} " 'index($0, h) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md \
+              | sed -e 's/\*\*//g' -e '/^[[:space:]]*$/d' | head -c 500 > "whatsnew/whatsnew-$LANG_CODE"
+            echo "whatsnew=whatsnew" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Uploading to Play track: $TRACK ($STATUS)"
+
+      - name: Upload to Google Play
+        if: steps.play.outputs.upload == 'true'
+        uses: r0adkll/upload-google-play@v1.1.3
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: app.truckie
+          releaseFiles: app/build/outputs/bundle/play/app-play.aab
+          track: ${{ steps.play.outputs.track }}
+          status: ${{ steps.play.outputs.status }}
+          whatsNewDirectory: ${{ steps.play.outputs.whatsnew }}

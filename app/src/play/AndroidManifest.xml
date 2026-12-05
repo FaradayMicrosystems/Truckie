@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Google Play build only: Play installs and updates Truckie, so the GitHub self-updater's
-     install permission is removed (Play restricts REQUEST_INSTALL_PACKAGES). -->
+<!-- Google Play build only. Differences from the GitHub APK, each for a Play policy:
+     - Play installs and updates Truckie, so the GitHub self-updater's install permission is removed
+       (Play restricts REQUEST_INSTALL_PACKAGES).
+     - The v0.11 split-screen accessibility helper is removed. Play only allows the Accessibility API
+       for helping people with disabilities (or with a reviewed declaration), and pressing the
+       split-screen button for the driver is neither. Navigate falls back to opening Maps the normal way. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission
         android:name="android.permission.REQUEST_INSTALL_PACKAGES"
         tools:node="remove" />
+    <application>
+        <service
+            android:name="app.truckie.SplitScreenHelper"
+            tools:node="remove" />
+    </application>
 </manifest>

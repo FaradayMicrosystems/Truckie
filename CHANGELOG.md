@@ -5,6 +5,16 @@ fixes and looks (colours, design, logo). Experimental builds carry the letter e 
 stable releases carry none. Stable releases come from `main`. Work in progress lands on `experimental`
 first as `vX.Y.Ze+<build>` and is listed below as "unreleased" until Aurora calls a full release.
 
+## v0.12.1 — unreleased (experimental)
+
+- **Google Play, automatically.** Every experimental build now uploads itself to Play's Internal testing,
+  and a main build to Closed testing (or, later, Production as a draft you send for review). It switches on
+  once the `PLAY_SERVICE_ACCOUNT_JSON` secret is set; until then nothing changes. Steps in
+  docs/google-play/PLAYBOOK.md, which works for any of Aurora's apps.
+- **Play build drops the split-screen helper.** Play only allows accessibility services for disability
+  support, so the Play version hides "Start split screen from full screen". The GitHub APK keeps it.
+- Store listing, privacy policy and data safety answers updated for voice stops.
+
 ## v0.12.0 — unreleased (experimental)
 
 - **Voice waits for you.** Truckie now listens itself instead of opening the phone's voice pop-up, which

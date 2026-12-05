@@ -176,7 +176,8 @@ fun TruckieScreen(
                                 text = { Text((if (sideBySide) "☑ " else "☐ ") + "Split screen: Maps in other half") },
                                 onClick = { sideBySide = !sideBySide; prefs.splitScreenAdjacent = sideBySide; menuOpen = false },
                             )
-                            if (sideBySide) {
+                            // The Play build has no accessibility helper (Play policy), so no menu item for it.
+                            if (sideBySide && !BuildConfig.PLAY_BUILD) {
                                 // v0.11.0: lets Truckie start split screen itself when it is full screen.
                                 DropdownMenuItem(
                                     text = { Text((if (SplitScreenHelper.isOn) "    ☑ " else "    ☐ ") + "Start split screen from full screen") },

@@ -5,7 +5,14 @@ fixes and looks (colours, design, logo). Experimental builds carry the letter e 
 stable releases carry none. Stable releases come from `main`. Work in progress lands on `experimental`
 first as `vX.Y.Ze+<build>` and is listed below as "unreleased" until Aurora calls a full release.
 
-## v0.12.1 — unreleased (experimental)
+## v0.12.1 — 2026-12-07
+
+Full release of everything tested on experimental since v0.6.0 (the last test build was v0.12.1e).
+Highlights: the whole screen scrolls as one list with a foldable next-stop card (0.7), Maps/Waze opens
+in the other half of split screen (0.8, plus an optional helper from full screen in 0.11), and voice
+stops: say your stops hands-free, Truckie keeps listening until you say "done" and tags pickups and
+deliveries (0.9 to 0.12). Details for each step are below.
+
 
 - **Google Play, automatically.** Every experimental build now uploads itself to Play's Internal testing,
   and a main build to Closed testing (or, later, Production as a draft you send for review). It switches on
@@ -15,7 +22,7 @@ first as `vX.Y.Ze+<build>` and is listed below as "unreleased" until Aurora call
   support, so the Play version hides "Start split screen from full screen". The GitHub APK keeps it.
 - Store listing, privacy policy and data safety answers updated for voice stops.
 
-## v0.12.0 — unreleased (experimental)
+## v0.12.0 — experimental, released in v0.12.1
 
 - **Voice waits for you.** Truckie now listens itself instead of opening the phone's voice pop-up, which
   gave up after a second or two of quiet. A pause, a cough or a "didn't catch that" just opens the mic
@@ -28,7 +35,7 @@ first as `vX.Y.Ze+<build>` and is listed below as "unreleased" until Aurora call
   Road Brendale delivery 207 Todds Road Lawnton"* is two stops: a pickup, then a delivery. "Next" and
   "then" still work too; a stop with no tag word is a delivery.
 
-## v0.11.0 — unreleased (experimental)
+## v0.11.0 — experimental, released in v0.12.1
 
 - **Split screen from full screen.** Phones ignore "open in the other half" while Truckie is full screen,
   so Maps still covered it. New optional helper: **⋮ > Start split screen from full screen** opens
@@ -36,7 +43,7 @@ first as `vX.Y.Ze+<build>` and is listed below as "unreleased" until Aurora call
   Truckie presses Android's split-screen button for you and opens Maps or Waze in the other half.
   The helper reads nothing on screen. If the phone refuses, Maps opens the old way, so Navigate still works.
 
-## v0.10.0 — unreleased (experimental)
+## v0.10.0 — experimental, released in v0.12.1
 
 - **Hands-free voice stops.** Tap **🎤** once, then just keep talking: each stop you say is looked up
   and added to the end straight away (best match), and the mic opens again by itself. Say a few at once
@@ -45,7 +52,7 @@ first as `vX.Y.Ze+<build>` and is listed below as "unreleased" until Aurora call
   any it couldn't find, so you can type those in. Stops land in the order you said them, even while
   lookups catch up. Want the v0.9 check list back? **⋮ > Voice: check list before adding**.
 
-## v0.9.0 — unreleased (experimental)
+## v0.9.0 — experimental, released in v0.12.1
 
 - **Add several stops by voice.** With the add box empty, tap **🎤** and say your stops in one go with
   **"next"** (or "then", "next stop") between them, e.g. *"12 Smith Street Newtown, next 40 King Street
@@ -56,7 +63,7 @@ first as `vX.Y.Ze+<build>` and is listed below as "unreleased" until Aurora call
   pickups). Plain "and" and commas don't split, since addresses carry them. Uses the phone's own voice
   typing: no microphone permission, no API key.
 
-## v0.8.0 — unreleased (experimental)
+## v0.8.0 — experimental, released in v0.12.1
 
 - **Split screen: Truckie stays on screen.** With Truckie in split screen (or a pop-up window) beside
   Google Maps or Waze, Navigate now opens the nav app in the **other half** instead of over Truckie.
@@ -65,7 +72,7 @@ first as `vX.Y.Ze+<build>` and is listed below as "unreleased" until Aurora call
   with **⋮ > Split screen: Maps in other half** if your phone acts up. If the phone refuses, Truckie
   falls back to opening Maps the old way, so Navigate always works.
 
-## v0.7.0 — unreleased (experimental)
+## v0.7.0 — experimental, released in v0.12.1
 
 - **The whole screen scrolls as one.** The next-stop card, the add-stop box and every stop are now one
   list, so the run gets the room on any window size, including split screen and pop-up windows.

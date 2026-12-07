@@ -1,9 +1,8 @@
 # Changelog
 
 Versions follow X.Y.Z: X for primary releases, Y for user-visible changes and features, Z for minor
-fixes and looks (colours, design, logo). Experimental builds carry the letter e (experimental);
-stable releases carry none. Stable releases come from `main`. Work in progress lands on `experimental`
-first as `vX.Y.Ze+<build>` and is listed below as "unreleased" until Aurora calls a full release.
+fixes and looks (colours, design, logo). Since v0.12.1 every change ships straight from `main` as a
+full release with no letter. Sections marked "experimental" are older test builds (letter e).
 
 ## v0.12.1 — 2026-12-07
 

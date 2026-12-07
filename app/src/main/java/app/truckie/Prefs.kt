@@ -31,4 +31,19 @@ class Prefs(context: Context) {
     var arrivalRadiusM: Int
         get() = sp.getInt("arrivalRadiusM", ArrivalRules.DEFAULT_RADIUS_M).takeIf { it in ArrivalRules.RADIUS_CHOICES } ?: ArrivalRules.DEFAULT_RADIUS_M
         set(v) = sp.edit().putInt("arrivalRadiusM", v).apply()
+
+    /** v0.7.0: next-stop card folded down to one line, so more of the run fits on screen. */
+    var headerCollapsed: Boolean
+        get() = sp.getBoolean("headerCollapsed", false)
+        set(v) = sp.edit().putBoolean("headerCollapsed", v).apply()
+
+    /** v0.8.0: in split screen, open Maps/Waze in the other half so Truckie stays on screen. On by default. */
+    var splitScreenAdjacent: Boolean
+        get() = sp.getBoolean("splitScreenAdjacent", true)
+        set(v) = sp.edit().putBoolean("splitScreenAdjacent", v).apply()
+
+    /** v0.10.0: show the voice check list before adding. Off: each spoken stop is added straight away. */
+    var voiceCheckList: Boolean
+        get() = sp.getBoolean("voiceCheckList", false)
+        set(v) = sp.edit().putBoolean("voiceCheckList", v).apply()
 }

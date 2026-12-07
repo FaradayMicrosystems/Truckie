@@ -14,13 +14,32 @@ import app.truckie.core.Planner
 import app.truckie.core.Release
 import app.truckie.core.RouteOptimizer
 import app.truckie.core.StopList
+import app.truckie.core.SpokenStop
 import app.truckie.core.StopType
+import app.truckie.core.VoiceStops
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** One stop from a voice list (v0.9.0), shown on the check list before it is added. */
+data class VoiceItem(
+    val id: Int,
+    val heard: String,
+    val type: StopType,
+    /** Places found for [heard]; [pick] is the one that gets added. */
+    val matches: List<Place> = emptyList(),
+    val pick: Int = 0,
+    val looking: Boolean = true,
+    /** Set when the lookup itself failed (no signal), not when it found nothing. */
+    val error: String? = null,
+) {
+    val place: Place? get() = matches.getOrNull(pick)
+}
 
 data class UiState(
     val stops: StopList = StopList(),
@@ -34,6 +53,13 @@ data class UiState(
     /** Several matches for a typed address: the driver picks one. */
     val choices: List<Place> = emptyList(),
     val choiceType: StopType = StopType.DELIVERY,
+    /** Voice list check list (v0.9.0); null when it isn't showing. */
+    val voice: List<VoiceItem>? = null,
+    /** v0.10.0: show the check list (⋮), or add each spoken stop straight away (default). */
+    val voiceCheckList: Boolean = false,
+    /** v0.12.0: the in-app mic is on (shows the listening card), and what it's hearing right now. */
+    val voiceListening: Boolean = false,
+    val voicePartial: String = "",
     /** True right after "Delivery completed?": shows "Navigate to next stop?" with the countdown. */
     val askNavigateNext: Boolean = false,
     val update: Release? = null,
@@ -59,6 +85,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             stops = repo.stops.value, navApp = prefs.navApp, optimizeBy = prefs.optimizeBy,
             autoComplete = prefs.autoComplete, arrivalRadiusM = prefs.arrivalRadiusM, arrivalDwellSeconds = prefs.arrivalDwellSeconds,
             canOpenMaps = ArrivalService.canOpenNavigationFromBackground(app),
+            voiceCheckList = prefs.voiceCheckList,
         )
     )
     val state: StateFlow<UiState> = _state
@@ -86,7 +113,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch {
-            // On launch, only speak up when there is something to install.
+            // On launch, only speak up when there is something to install. Play copies update
+            // through Google Play only (Play policy bans self-updating), so they skip GitHub.
+            if (BuildConfig.PLAY_BUILD) return@launch
             val r = Updater.check()
             if (r is UpdateCheck.Newer) _state.update { it.copy(update = r.release) }
         }
@@ -122,6 +151,130 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissChoices() = _state.update { it.copy(choices = emptyList()) }
+
+    // --- Adding several stops by voice (v0.9.0) ---
+
+    private var voiceIds = 0
+
+    /**
+     * What voice typing heard (v0.10.0). Returns true to open the mic again (keep listening),
+     * false when the driver said "done" / "stop" or the check list is showing.
+     *
+     * Hands-free (default): each stop is looked up and added to the end straight away. Lookups run
+     * one at a time behind [voiceQueue], so stops land in the order spoken even while the mic is open.
+     * Check list (⋮ option): split into stops and shown for checking first, as in v0.9.0.
+     */
+    fun voiceHeard(transcript: String, allPickups: Boolean): Boolean {
+        val heard = VoiceStops.hear(transcript)
+        val spoken = heard.stops.map { if (allPickups) it.copy(type = StopType.PICKUP) else it }
+        if (_state.value.voiceCheckList) {
+            if (spoken.isEmpty()) {
+                if (!heard.finished) _state.update { it.copy(note = "Didn't catch an address in \"${transcript.trim()}\". Say \"next\" between stops.") }
+                return false
+            }
+            val items = spoken.map { VoiceItem(++voiceIds, it.text, it.type) }
+            _state.update { it.copy(voice = it.voice.orEmpty() + items, note = null) }
+            viewModelScope.launch { items.forEach { lookUp(it.id, it.heard) } }
+            return false
+        }
+        val session = voiceSession
+        spoken.forEach { stop ->
+            session.queued++
+            viewModelScope.launch { voiceQueue.withLock { autoAdd(stop, session) } }
+        }
+        if (spoken.isEmpty() && !heard.finished) {
+            _state.update { it.copy(note = "Didn't catch an address in \"${transcript.trim()}\". Say it again, or \"done\" to finish.") }
+        }
+        if (heard.finished) voiceFinished()
+        return !heard.finished
+    }
+
+    /** Hands-free voice: counts for the note when the driver finishes. */
+    private class VoiceSession { var queued = 0; var added = 0; val missed = mutableListOf<String>() }
+    private var voiceSession = VoiceSession()
+    private val voiceQueue = Mutex()
+
+    private suspend fun autoAdd(stop: SpokenStop, session: VoiceSession) {
+        val found = runCatching { places.search(stop.text, places.here()) }.getOrDefault(emptyList())
+        val place = found.firstOrNull()
+        if (place != null) {
+            change { it.add(place.label, place.location, stop.type) }
+            session.added++
+        } else {
+            session.missed += stop.text
+        }
+        _state.update { it.copy(note = voiceNote(session, done = false) + if (place != null) " Last: ${place.label}" else " Couldn't find \"${stop.text}\".") }
+    }
+
+    private fun voiceNote(s: VoiceSession, done: Boolean): String = buildString {
+        append(if (done) "Voice: added ${s.added} stop${if (s.added == 1) "" else "s"} in the order you said them." else "🎤 Added ${s.added}.")
+        if (done && s.missed.isNotEmpty()) append(" Not found, type these in: ${s.missed.joinToString("; ")}.")
+    }
+
+    /** "done", or the mic was closed: say what got added once every lookup has finished. */
+    fun voiceFinished() {
+        val session = voiceSession
+        voiceSession = VoiceSession()
+        if (session.queued == 0) return
+        viewModelScope.launch { voiceQueue.withLock { _state.update { it.copy(note = voiceNote(session, done = true)) } } }
+    }
+
+    fun setVoiceCheckList(on: Boolean) {
+        prefs.voiceCheckList = on
+        _state.update {
+            it.copy(
+                voiceCheckList = on,
+                note = if (on) "Voice: Truckie shows a check list before adding." else "Voice: each stop you say is added straight away; say \"done\" to finish.",
+            )
+        }
+    }
+
+    private suspend fun lookUp(id: Int, text: String) {
+        val found = runCatching { places.search(text, places.here()) }
+        updateVoice(id) {
+            it.copy(
+                heard = text, looking = false, pick = 0,
+                matches = found.getOrDefault(emptyList()),
+                error = found.exceptionOrNull()?.let { e -> "Couldn't look up (${e.message ?: "no signal"})" },
+            )
+        }
+    }
+
+    private fun updateVoice(id: Int, f: (VoiceItem) -> VoiceItem) =
+        _state.update { s -> s.copy(voice = s.voice?.map { if (it.id == id) f(it) else it }) }
+
+    /** Tap a row: use its next match. */
+    fun voiceNextMatch(id: Int) = updateVoice(id) { if (it.matches.size > 1) it.copy(pick = (it.pick + 1) % it.matches.size) else it }
+    fun voiceToggleType(id: Int) = updateVoice(id) { it.copy(type = if (it.type == StopType.PICKUP) StopType.DELIVERY else StopType.PICKUP) }
+    fun voiceRemove(id: Int) = _state.update { s -> s.copy(voice = s.voice?.filterNot { it.id == id }) }
+
+    /** Fix a misheard stop by typing, then look it up again. */
+    fun voiceRetype(id: Int, text: String) {
+        if (text.isBlank()) return
+        updateVoice(id) { it.copy(heard = text.trim(), looking = true, error = null, matches = emptyList()) }
+        viewModelScope.launch { lookUp(id, text.trim()) }
+    }
+
+    fun voiceCancel() = _state.update { it.copy(voice = null) }
+
+    /** "Add all": every found stop goes on the end, in the order spoken. */
+    fun voiceAddAll() {
+        val items = _state.value.voice ?: return
+        val ready = items.filter { it.place != null }
+        change { l -> ready.fold(l) { acc, v -> acc.add(v.place!!.label, v.place!!.location, v.type) } }
+        val missed = items.filter { it.place == null }.map { it.heard }
+        val note = buildString {
+            append("Added ${ready.size} stop${if (ready.size == 1) "" else "s"} to the end, in the order you said them.")
+            if (missed.isNotEmpty()) append(" Not found, so not added: ${missed.joinToString("; ")}.")
+        }
+        _state.update { it.copy(voice = null, note = note) }
+    }
+
+    fun voiceListening(on: Boolean) = _state.update { it.copy(voiceListening = on, voicePartial = "") }
+    fun voicePartial(words: String) = _state.update { it.copy(voicePartial = words) }
+
+    /** Voice typing isn't on this phone, or it gave up. */
+    fun voiceUnavailable(why: String) = _state.update { it.copy(note = why) }
 
     // --- The driving loop ---
 
@@ -287,13 +440,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(updateBusy = false) }
             apk.onFailure { e -> _state.update { it.copy(update = null, note = "Update download failed (${e.message}). It'll ask again next launch.") } }
             apk.onSuccess { file ->
-                if (Updater.install(ctx, file)) _state.update { it.copy(update = null) }
-                else _state.update { it.copy(note = "Allow Truckie to install apps, then tap Update now again.") }
+                val aaReady = Updater.androidAutoReady(ctx)
+                when (Updater.install(ctx, file)) {
+                    InstallRoute.INSTALL_WITH_OPTIONS -> _state.update {
+                        it.copy(update = null, note = "Opened in Install with Options. Turn on its installer option, set it to ${Updater.PLAY_STORE}, then Install, so Android Auto keeps showing Truckie.")
+                    }
+                    InstallRoute.ANDROID_INSTALLER -> _state.update {
+                        it.copy(update = null, note = if (aaReady) "Heads up: installing this way can hide Truckie in Android Auto again. Install with Options isn't on this phone, so redo the Play-installer install afterwards (⋮ > Android Auto)." else null)
+                    }
+                    InstallRoute.NEEDS_PERMISSION -> _state.update { it.copy(note = "Allow Truckie to install apps, then tap Update now again.") }
+                }
             }
         }
     }
 
+    /** ⋮ > Android Auto: says whether Android Auto will show Truckie, and how to fix it if not. */
+    fun androidAutoStatus() {
+        val ctx = getApplication<Application>()
+        val by = Updater.installer(ctx)
+        val note = if (by == Updater.PLAY_STORE) {
+            "Android Auto: ready. Truckie is installed with Google Play as its installer, so Android Auto can list it. " +
+                "If it still doesn't show: Android Auto settings > tap Version 10 times > ⋮ Developer settings > tick Unknown sources, then reconnect the car."
+        } else {
+            "Android Auto: hidden. Truckie was installed by ${by ?: "an unknown app"}, and Android Auto only lists apps installed by Google Play. " +
+                "Fix: with Shizuku running, open the Truckie APK in Install with Options, set the installer to ${Updater.PLAY_STORE}, and install. " +
+                "Or from a PC: adb install -r -i ${Updater.PLAY_STORE} truckie.apk"
+        }
+        _state.update { it.copy(note = note) }
+    }
+
     fun checkForUpdates() {
+        if (BuildConfig.PLAY_BUILD) {
+            _state.update { it.copy(note = "This copy of Truckie ${BuildConfig.VERSION_NAME} comes from Google Play: updates arrive through the Play Store.") }
+            return
+        }
         viewModelScope.launch {
             _state.update { it.copy(note = "Checking GitHub for updates…") }
             when (val r = Updater.check()) {

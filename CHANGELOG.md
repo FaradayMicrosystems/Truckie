@@ -5,6 +5,97 @@ fixes and looks (colours, design, logo). Experimental builds carry the letter e 
 stable releases carry none. Stable releases come from `main`. Work in progress lands on `experimental`
 first as `vX.Y.Ze+<build>` and is listed below as "unreleased" until Aurora calls a full release.
 
+## v0.12.1 — 2026-12-07
+
+Full release of everything tested on experimental since v0.6.0 (the last test build was v0.12.1e).
+Highlights: the whole screen scrolls as one list with a foldable next-stop card (0.7), Maps/Waze opens
+in the other half of split screen (0.8, plus an optional helper from full screen in 0.11), and voice
+stops: say your stops hands-free, Truckie keeps listening until you say "done" and tags pickups and
+deliveries (0.9 to 0.12). Details for each step are below.
+
+
+- **Google Play, automatically.** Every experimental build now uploads itself to Play's Internal testing,
+  and a main build to Closed testing (or, later, Production as a draft you send for review). It switches on
+  once the `PLAY_SERVICE_ACCOUNT_JSON` secret is set; until then nothing changes. Steps in
+  docs/google-play/PLAYBOOK.md, which works for any of Aurora's apps.
+- **Play build drops the split-screen helper.** Play only allows accessibility services for disability
+  support, so the Play version hides "Start split screen from full screen". The GitHub APK keeps it.
+- Store listing, privacy policy and data safety answers updated for voice stops.
+
+## v0.12.0 — experimental, released in v0.12.1
+
+- **Voice waits for you.** Truckie now listens itself instead of opening the phone's voice pop-up, which
+  gave up after a second or two of quiet. A pause, a cough or a "didn't catch that" just opens the mic
+  again, so it keeps listening until you say **"done"** (or "stop", "that's it"), tap **Stop** on the
+  new listening card, leave Truckie, or say nothing for 5 minutes. Each stop also gets up to 6 seconds of
+  quiet before it counts as finished. First time, Truckie asks for the microphone; say no and you get
+  the old pop-up. The check-list mode still uses the pop-up.
+- **Say "pick up" or "delivery" to tag stops.** "Pick up", "pickup", "pick-up", "picked up" and
+  "delivery", "deliver (to)", "drop off" now start a new stop as well as tag it, so *"pick up 258 Leitchs
+  Road Brendale delivery 207 Todds Road Lawnton"* is two stops: a pickup, then a delivery. "Next" and
+  "then" still work too; a stop with no tag word is a delivery.
+
+## v0.11.0 — experimental, released in v0.12.1
+
+- **Split screen from full screen.** Phones ignore "open in the other half" while Truckie is full screen,
+  so Maps still covered it. New optional helper: **⋮ > Start split screen from full screen** opens
+  Android's Accessibility settings; turn on **Truckie split screen**. Then Navigate on a full-screen
+  Truckie presses Android's split-screen button for you and opens Maps or Waze in the other half.
+  The helper reads nothing on screen. If the phone refuses, Maps opens the old way, so Navigate still works.
+
+## v0.10.0 — experimental, released in v0.12.1
+
+- **Hands-free voice stops.** Tap **🎤** once, then just keep talking: each stop you say is looked up
+  and added to the end straight away (best match), and the mic opens again by itself. Say a few at once
+  with "next" between them if you like. Say **"done"** (or "stop", "that's it"), or close the mic, to
+  finish; you can also end with *"…12 Smith St, done"*. Truckie then says how many it added and names
+  any it couldn't find, so you can type those in. Stops land in the order you said them, even while
+  lookups catch up. Want the v0.9 check list back? **⋮ > Voice: check list before adding**.
+
+## v0.9.0 — experimental, released in v0.12.1
+
+- **Add several stops by voice.** With the add box empty, tap **🎤** and say your stops in one go with
+  **"next"** (or "then", "next stop") between them, e.g. *"12 Smith Street Newtown, next 40 King Street
+  Penrith, next pickup 5 Depot Road Erskine Park"*. Truckie shows a check list of what it found: tap a
+  row for the next match, **✎** to retype a misheard one, **✕** to drop it, or the **Pickup** chip to
+  flip it. **Add all** puts them on the end in the order you said them. **🎤 Add more** keeps going.
+  Start a stop with "pickup" to make it a pickup (or turn on Pickup before tapping 🎤 to make them all
+  pickups). Plain "and" and commas don't split, since addresses carry them. Uses the phone's own voice
+  typing: no microphone permission, no API key.
+
+## v0.8.0 — experimental, released in v0.12.1
+
+- **Split screen: Truckie stays on screen.** With Truckie in split screen (or a pop-up window) beside
+  Google Maps or Waze, Navigate now opens the nav app in the **other half** instead of over Truckie.
+  If the nav app is already open in the other half, Truckie hands it the next stop there. Same for
+  auto-complete's "Open Maps by itself" and the notification's Navigate button. On by default; turn off
+  with **⋮ > Split screen: Maps in other half** if your phone acts up. If the phone refuses, Truckie
+  falls back to opening Maps the old way, so Navigate always works.
+
+## v0.7.0 — experimental, released in v0.12.1
+
+- **The whole screen scrolls as one.** The next-stop card, the add-stop box and every stop are now one
+  list, so the run gets the room on any window size, including split screen and pop-up windows.
+- **Title bar slides away** as you scroll down the run and comes back as soon as you scroll up.
+- **Smaller next-stop card.** Shorter Navigate and green buttons (64 instead of 80 high), address on two
+  lines. Tap **▴ Fold** to fold it to one slim line with the address and small **Navigate** and
+  **Done ✓** buttons. Truckie remembers your choice, and starts folded in a short window.
+- **Easier to read stops:** bigger address text, a numbered round badge (amber for pickups), and the
+  next stop in bold. Done stops are one grey line each with a tick.
+- **Progress bar:** "12 of 30 done" over the list.
+- **Add-stop row is one line:** the Pickup switch now sits inside the address box.
+
+- **Android Auto: works with sideloaded installs again.** Android Auto 17+ only lists apps installed by
+  Google Play, so Truckie must be installed with the installer set to `com.android.vending` (Shizuku +
+  Install with Options, or `adb install -i`). New **⋮ > Android Auto: check setup** says whether this
+  install qualifies and how to fix it. **Update now** on a qualifying install opens the APK in Install
+  with Options, so an update doesn't hide Truckie from Android Auto again. (Z bump: a compatibility fix.)
+- **Google Play build** (for Android Auto, which hides sideloaded apps). Every build now also makes
+  `truckie-v…-play.aab`, the file to upload in Play Console > Internal testing. The Play copy updates
+  through Google Play only (no GitHub update check, no install permission), as Play requires.
+  Listing text, Play Console answers and a privacy policy are in `docs/google-play/`.
+- Targets Android 16 (API 36), which Google Play requires for new apps. Build tools updated to match.
+
 ## v0.6.0 — 2026-11-06
 
 Full release of everything tested on experimental (the last test build was `v0.5.3e+41`).

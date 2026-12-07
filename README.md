@@ -111,11 +111,9 @@ key and billing) is a change to `Osrm.kt` and `MainViewModel.optimize()` only.
 ## Install
 
 - **Stable** (what drivers should use): https://github.com/FaradayMicrosystems/truckie/releases/latest
-  (download `truckie-vX.Y.apk` under **Assets**).
-- **Experimental** (newest work, may break): always the newest build at
-  https://github.com/FaradayMicrosystems/truckie/releases/tag/experimental
-  The page holds one APK, named with its version (e.g. `truckie-v0.6.1e-build50.apk`), and the same
-  version shows in the app. Each build is also kept as its own `vX.Y.Ze+N` pre-release.
+  (download `truckie-vX.Y.Z.apk` under **Assets**).
+- Older `vX.Y.Ze+N` experimental pre-releases (up to v0.12.1e) are kept for history; new work no longer
+  goes there.
 
 The repo is private, so these links only work while signed in to GitHub with access to it.
 Open the APK on an Android 8.0+ phone and allow installs from that source when asked.
@@ -151,20 +149,18 @@ fixes and cosmetic tweaks (colours, design, logo). Experimental builds carry the
 **e** (experimental), e.g. `0.5.3e`; stable releases carry no letter. (Builds before 0.5.3e+40 used
 a alpha, b beta, c release candidate; they still update normally.)
 
-| Branch | `baseVersionName` in `app/build.gradle.kts` | Each push publishes | Who gets it |
-|---|---|---|---|
-| `main` | `"0.6.0"` | full release `v0.6.0` (`truckie-v0.6.0.apk`) | stable installs |
-| `experimental` | `"0.6.1e"` | pre-release `v0.6.1e+<build>` (`truckie-v0.6.1e-build<build>.apk`) | experimental installs |
+**Since v0.12.1 (2026-12-07) everything goes to `main`.** Aurora's rule: Truckie is out of the
+testing phase, so all work, new features included, ships straight to `main`. The `experimental`
+branch is retired (kept for history).
 
-- **All new work** goes in a PR to `experimental` (the default branch). Its CHANGELOG section reads
-  `## v0.6.1 — unreleased (experimental)`.
-- **Full release** (only when Aurora says so): a PR from `experimental` to `main` that drops the
-  letter ("0.6.1") and dates the CHANGELOG heading. Merging it publishes `v0.6.1`. Then
-  `experimental` moves on to the next version with the e letter. The next number depends on the change:
-  Z for fixes and behind-the-scenes work, Y for features users notice.
+- **All new work** goes in a PR to `main`. Bump `baseVersionName` in `app/build.gradle.kts` (no
+  letter) by what the change is: Z for fixes and behind-the-scenes work, Y for features users notice.
+  Add a dated `## vX.Y.Z — YYYY-MM-DD` CHANGELOG section.
+- Merging publishes the full release `vX.Y.Z` (`truckie-vX.Y.Z.apk` plus the Play AAB), marked Latest.
+  `main` refuses a lettered version, so every merge is a real release.
 - `versionCode` is GitHub's build number (the `+<build>`), so every new APK installs over every older one.
-- The in-app update check follows the install's channel: stable installs only see full releases;
-  experimental installs see newer e builds and the matching stable release.
+- The in-app update check offers every new release on `main`. Old experimental (e) installs also see
+  it, because a stable version beats the matching e build (0.12.1 beats 0.12.1e+59).
 
 ## Project layout
 

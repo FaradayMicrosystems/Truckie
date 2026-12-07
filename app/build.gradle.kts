@@ -17,8 +17,8 @@ fun prop(name: String, default: String = "") = localProps.getProperty(name, defa
 fun quoted(name: String, default: String = "") = "\"${prop(name, default)}\""
 
 // The version this branch builds, Aurora's X.Y.Z rule: X primary releases, Y user-visible changes
-// and features, Z minor fixes and looks. main: stable, no letter ("0.6.0"). experimental: the next
-// version plus e (experimental), e.g. "0.6.1e". Pick the next number
+// and features, Z minor fixes and looks. Since v0.12.1 all work goes to main with no letter ("0.12.1");
+// every merge to main is a full release, so bump this in each PR. Pick the next number
 // from what the change is (Z for fixes and behind-the-scenes, Y for features users notice).
 // CI reads this line, so keep it as one plain string.
 val baseVersionName = "0.12.1"

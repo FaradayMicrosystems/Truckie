@@ -63,7 +63,7 @@ jobs:
           path: app/build/outputs/bundle/play/*.aab
           if-no-files-found: error
 
-      # Release channels (see README "Releases"):
+      # Release channels (see README "Releases"). Since v0.12.1 all work goes to main; experimental is retired.
       #   main          stable. Its version ("0.5.3") publishes as the full release v0.5.3, which the in-app
       #                 update check on stable installs finds. main never carries a letter.
       #   experimental  every push publishes a pre-release v0.5.3e+<build> (e = experimental) whose APK

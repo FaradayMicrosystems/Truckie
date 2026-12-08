@@ -4,6 +4,11 @@ Versions follow X.Y.Z: X for primary releases, Y for user-visible changes and fe
 fixes and looks (colours, design, logo). Since v0.12.1 every change ships straight from `main` as a
 full release with no letter. Sections marked "experimental" are older test builds (letter e).
 
+## v0.14.1 — 2026-12-09
+
+- **Orange truck.** "You are here" is now a little orange outline truck, side on, instead of the green
+  disc, so it can't be mistaken for a stop pin.
+
 ## v0.14.0 — 2026-12-08
 
 - **You are here.** The map now shows a little green truck where you are, live while the map is open

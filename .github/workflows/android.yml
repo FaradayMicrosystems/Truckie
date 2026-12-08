@@ -144,6 +144,25 @@ jobs:
           gh release create "$TAG" "truckie-$TAG.apk" "truckie-$TAG-play.aab" --target "$GITHUB_SHA" --latest \
             --title "Truckie $TAG" --notes-file notes.md
 
+      # Public, releases-only repo that the app's update check reads with no token, so it can't expire on
+      # the phone. Runs once the RELEASES_TOKEN secret exists (fine-grained token, Contents: Read and write,
+      # on FaradayMicrosystems/truckie-releases only). Only the APK goes there: no source, no keys.
+      - name: Mirror release to public releases repo
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          PUBLIC_REPO: FaradayMicrosystems/truckie-releases
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "No RELEASES_TOKEN secret: skipping the public mirror (the app falls back to UPDATE_TOKEN)."; exit 0; fi
+          BASE=$(sed -n 's/^val baseVersionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          TAG="v$BASE"
+          APK="truckie-$TAG.apk"
+          if gh release view "$TAG" --repo "$PUBLIC_REPO" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --repo "$PUBLIC_REPO" --clobber
+          else
+            gh release create "$TAG" "$APK" --repo "$PUBLIC_REPO" --latest --title "Truckie $TAG" --notes-file notes.md
+          fi
+
       # Google Play upload (any FaradayMicrosystems app: copy these two steps, change packageName).
       # Runs only after a push to main/experimental, and only once the repository secret
       # PLAY_SERVICE_ACCOUNT_JSON is set (see docs/google-play/PLAYBOOK.md). Without it, nothing changes.

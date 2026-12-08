@@ -4,6 +4,14 @@ Versions follow X.Y.Z: X for primary releases, Y for user-visible changes and fe
 fixes and looks (colours, design, logo). Since v0.12.1 every change ships straight from `main` as a
 full release with no letter. Sections marked "experimental" are older test builds (letter e).
 
+## v0.13.1 — 2026-12-08
+
+- **Update check fixed for good.** The built-in GitHub token had expired, so "Check for updates" failed.
+  Truckie now also reads a public, releases-only page that needs no token at all, and takes whichever
+  answer is newest. Install this version by hand once; after that, updates arrive in the app again.
+- Every build now tests the update token and says in its release notes whether it works and when it
+  expires.
+
 ## v0.13.0 — 2026-12-08
 
 - **Copy address.** Tap a stop in the list: "Copy address" sits right under "Navigate here" and puts

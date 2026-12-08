@@ -21,7 +21,7 @@ fun quoted(name: String, default: String = "") = "\"${prop(name, default)}\""
 // every merge to main is a full release, so bump this in each PR. Pick the next number
 // from what the change is (Z for fixes and behind-the-scenes, Y for features users notice).
 // CI reads this line, so keep it as one plain string.
-val baseVersionName = "0.13.0"
+val baseVersionName = "0.13.1"
 
 // GitHub Actions' run number: always rising, across both branches.
 val ciBuild: Int? = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.takeIf { it > 11 }
@@ -47,6 +47,9 @@ android {
         versionCode = ciBuild ?: 11
         versionName = if (baseVersionName.last() in "abce" && ciBuild != null) "$baseVersionName+$ciBuild" else baseVersionName
         buildConfigField("String", "UPDATE_REPO", "\"FaradayMicrosystems/truckie\"")
+        // Public, releases-only copy that CI fills (needs the RELEASES_TOKEN secret). Read with no token,
+        // so the update check keeps working even when UPDATE_TOKEN expires.
+        buildConfigField("String", "PUBLIC_UPDATE_REPO", "\"FaradayMicrosystems/truckie-releases\"")
         // Never commit the token here: it comes from local.properties or the CI secret.
         buildConfigField("String", "UPDATE_TOKEN", quoted("UPDATE_TOKEN"))
         // true only in the Google Play build (see the "play" build type below).

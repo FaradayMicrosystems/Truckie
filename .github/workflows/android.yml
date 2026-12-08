@@ -40,6 +40,29 @@ jobs:
           echo "BUILD_STATUS=Signed with: $SIGN. Update-check token: $TOK." >> "$GITHUB_ENV"
           echo "Signing: $SIGN / token: $TOK"
 
+      # Tries the token exactly the way the app does, so a dead token shows up in the build, not on the phone.
+      # Prints only the HTTP status and GitHub's expiry header, never the token.
+      - name: Check update token
+        env:
+          UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
+        run: |
+          if [ -z "$UPDATE_TOKEN" ]; then echo "::warning::UPDATE_TOKEN secret is not set: the in-app update check can't see this private repo."; exit 0; fi
+          H=$(mktemp)
+          CODE=$(curl -s -o /dev/null -D "$H" -w '%{http_code}' \
+            -H "Authorization: Bearer $UPDATE_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" -H "User-Agent: Truckie-CI" \
+            "https://api.github.com/repos/${{ github.repository }}/releases/latest")
+          EXP=$(grep -i '^github-authentication-token-expiration:' "$H" | cut -d' ' -f2- | tr -d '\r')
+          case "$CODE" in
+            200) MSG="works${EXP:+ (expires $EXP)}" ;;
+            401) MSG="REJECTED by GitHub (401: expired or revoked). Make a new token" ;;
+            403|404) MSG="can't see this repo's releases ($CODE: token lacks Contents read access to ${{ github.repository }})" ;;
+            *) MSG="check failed (HTTP $CODE)" ;;
+          esac
+          echo "Update token: $MSG"
+          [ "$CODE" = 200 ] || echo "::warning::Update token $MSG. The in-app update check will fail in this build."
+          echo "BUILD_STATUS=$BUILD_STATUS Token check: $MSG." >> "$GITHUB_ENV"
+
       - name: Unit tests
         run: ./gradlew :core:test --stacktrace
 

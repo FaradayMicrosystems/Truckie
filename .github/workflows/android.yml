@@ -40,6 +40,29 @@ jobs:
           echo "BUILD_STATUS=Signed with: $SIGN. Update-check token: $TOK." >> "$GITHUB_ENV"
           echo "Signing: $SIGN / token: $TOK"
 
+      # Tries the token exactly the way the app does, so a dead token shows up in the build, not on the phone.
+      # Prints only the HTTP status and GitHub's expiry header, never the token.
+      - name: Check update token
+        env:
+          UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
+        run: |
+          if [ -z "$UPDATE_TOKEN" ]; then echo "::warning::UPDATE_TOKEN secret is not set: the in-app update check can't see this private repo."; exit 0; fi
+          H=$(mktemp)
+          CODE=$(curl -s -o /dev/null -D "$H" -w '%{http_code}' \
+            -H "Authorization: Bearer $UPDATE_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" -H "User-Agent: Truckie-CI" \
+            "https://api.github.com/repos/${{ github.repository }}/releases/latest")
+          EXP=$(grep -i '^github-authentication-token-expiration:' "$H" | cut -d' ' -f2- | tr -d '\r')
+          case "$CODE" in
+            200) MSG="works${EXP:+ (expires $EXP)}" ;;
+            401) MSG="REJECTED by GitHub (401: expired or revoked). Make a new token" ;;
+            403|404) MSG="can't see this repo's releases ($CODE: token lacks Contents read access to ${{ github.repository }})" ;;
+            *) MSG="check failed (HTTP $CODE)" ;;
+          esac
+          echo "Update token: $MSG"
+          [ "$CODE" = 200 ] || echo "::warning::Update token $MSG. The in-app update check will fail in this build."
+          echo "BUILD_STATUS=$BUILD_STATUS Token check: $MSG." >> "$GITHUB_ENV"
+
       - name: Unit tests
         run: ./gradlew :core:test --stacktrace
 
@@ -120,6 +143,25 @@ jobs:
           fi
           gh release create "$TAG" "truckie-$TAG.apk" "truckie-$TAG-play.aab" --target "$GITHUB_SHA" --latest \
             --title "Truckie $TAG" --notes-file notes.md
+
+      # Public, releases-only repo that the app's update check reads with no token, so it can't expire on
+      # the phone. Runs once the RELEASES_TOKEN secret exists (fine-grained token, Contents: Read and write,
+      # on FaradayMicrosystems/truckie-releases only). Only the APK goes there: no source, no keys.
+      - name: Mirror release to public releases repo
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          PUBLIC_REPO: FaradayMicrosystems/truckie-releases
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "No RELEASES_TOKEN secret: skipping the public mirror (the app falls back to UPDATE_TOKEN)."; exit 0; fi
+          BASE=$(sed -n 's/^val baseVersionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          TAG="v$BASE"
+          APK="truckie-$TAG.apk"
+          if gh release view "$TAG" --repo "$PUBLIC_REPO" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --repo "$PUBLIC_REPO" --clobber
+          else
+            gh release create "$TAG" "$APK" --repo "$PUBLIC_REPO" --latest --title "Truckie $TAG" --notes-file notes.md
+          fi
 
       # Google Play upload (any FaradayMicrosystems app: copy these two steps, change packageName).
       # Runs only after a push to main/experimental, and only once the repository secret

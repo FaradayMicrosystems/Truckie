@@ -32,31 +32,54 @@ object Updater {
 
     /**
      * Asks GitHub for the newest release on this build's channel and says plainly what happened.
-     * Stable builds only look at full releases. Experimental builds ("e" letter) also see newer experimental pre-releases.
+     * Stable builds look in two places and take the newest: the public releases-only repo (no token,
+     * never expires) and the private repo (needs the built-in token). One working source is enough.
+     * Experimental builds ("e" letter) read the private repo's pre-releases as before.
      */
-    suspend fun check(): UpdateCheck = try {
+    suspend fun check(): UpdateCheck {
         val version = BuildConfig.VERSION_NAME
-        if (Updates.isExperimental(version)) {
+        if (Updates.isExperimental(version)) return attempt(token.isNotBlank()) {
             val json = Http.get(Updates.releasesUrl(BuildConfig.UPDATE_REPO), headers("application/vnd.github+json"))
             Updates.newestForExperimental(json, version)?.let { UpdateCheck.Newer(it) } ?: UpdateCheck.UpToDate("v$version")
-        } else {
-            val json = Http.get(Updates.latestReleaseUrl(BuildConfig.UPDATE_REPO), headers("application/vnd.github+json"))
-            val latest = Updates.latest(json)
-            if (latest != null && Updates.compareVersions(latest.tag, version) > 0) UpdateCheck.Newer(latest)
-            else UpdateCheck.UpToDate(latest?.tag)
         }
+        val pub = attempt(hasToken = false) { stable(BuildConfig.PUBLIC_UPDATE_REPO, version, emptyMap()) }
+        // The private repo is only worth asking when a token is built in; otherwise GitHub hides it.
+        val priv = if (token.isNotBlank() || pub is UpdateCheck.Failed)
+            attempt(token.isNotBlank()) { stable(BuildConfig.UPDATE_REPO, version, headers("application/vnd.github+json")) }
+        else null
+        val results = listOfNotNull(pub, priv)
+        results.filterIsInstance<UpdateCheck.Newer>()
+            .maxWithOrNull { a, b -> Updates.compareVersions(a.release.tag, b.release.tag) }?.let { return it }
+        results.filterIsInstance<UpdateCheck.UpToDate>()
+            .maxWithOrNull { a, b -> Updates.compareVersions(a.latestTag ?: "0", b.latestTag ?: "0") }?.let { return it }
+        // Both failed: the private repo's reason says what to fix (usually the token).
+        return priv ?: pub
+    }
+
+    private suspend fun stable(repo: String, version: String, hdrs: Map<String, String>): UpdateCheck {
+        val base = mapOf("Accept" to "application/vnd.github+json", "X-GitHub-Api-Version" to "2022-11-28")
+        val json = Http.get(Updates.latestReleaseUrl(repo), base + hdrs)
+        val latest = Updates.latest(json)
+        return if (latest != null && Updates.compareVersions(latest.tag, version) > 0) UpdateCheck.Newer(latest)
+        else UpdateCheck.UpToDate(latest?.tag)
+    }
+
+    private inline fun attempt(hasToken: Boolean, block: () -> UpdateCheck): UpdateCheck = try {
+        block()
     } catch (e: HttpStatusException) {
-        UpdateCheck.Failed(Updates.failureReason(e.code, token.isNotBlank()))
+        UpdateCheck.Failed(Updates.failureReason(e.code, hasToken))
     } catch (e: java.io.IOException) {
-        UpdateCheck.Failed(Updates.failureReason(null, token.isNotBlank()))
+        UpdateCheck.Failed(Updates.failureReason(null, hasToken))
     } catch (e: Exception) {
         UpdateCheck.Failed("Couldn't read GitHub's answer (${e.message}).")
     }
 
     suspend fun download(context: Context, release: Release): File {
         val dest = File(context.cacheDir, "updates/truckie-update.apk")
-        // With a token, the asset API works for private repos; without one, the public download link does.
-        if (token.isNotBlank()) Http.download(release.apkApiUrl, dest, headers("application/octet-stream"))
+        // Public repo: the plain download link needs nothing. Private repo: the asset API with the token
+        // (GitHub then redirects to a signed file link, and OkHttp rightly drops the token on that hop).
+        val isPublic = release.apkBrowserUrl.contains("/${BuildConfig.PUBLIC_UPDATE_REPO}/", ignoreCase = true)
+        if (!isPublic && token.isNotBlank()) Http.download(release.apkApiUrl, dest, headers("application/octet-stream"))
         else Http.download(release.apkBrowserUrl, dest)
         return dest
     }

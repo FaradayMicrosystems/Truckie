@@ -8,6 +8,19 @@ import app.truckie.core.OptimizeBy
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("truckie", Context.MODE_PRIVATE)
 
+    init {
+        // v0.13.0: Aurora's new defaults (auto-complete on, 1:00 stop timer, 250 m zone), applied once
+        // to phones that already have Truckie too. After that the driver's own changes stick.
+        if (!sp.getBoolean("defaults0130", false)) {
+            sp.edit()
+                .putBoolean("autoComplete", true)
+                .putInt("arrivalDwellSeconds", DEFAULT_STOP_TIMER_SECONDS)
+                .putInt("arrivalRadiusM", ArrivalRules.DEFAULT_RADIUS_M)
+                .putBoolean("defaults0130", true)
+                .apply()
+        }
+    }
+
     var navApp: NavApp
         get() = runCatching { NavApp.valueOf(sp.getString("navApp", null)!!) }.getOrDefault(NavApp.GOOGLE_MAPS)
         set(v) = sp.edit().putString("navApp", v.name).apply()
@@ -17,14 +30,14 @@ class Prefs(context: Context) {
             else runCatching { OptimizeBy.valueOf(sp.getString("optimizeBy", null)!!) }.getOrDefault(OptimizeBy.DRIVE_TIME)
         set(v) = sp.edit().putString("optimizeBy", v.name).apply()
 
-    /** Auto-complete a stop after 2 minutes stopped at it (v0.5). Off until the driver turns it on. */
+    /** Auto-complete a stop after stopping at it for the stop timer (v0.5). On by default since v0.13.0. */
     var autoComplete: Boolean
-        get() = sp.getBoolean("autoComplete", false)
+        get() = sp.getBoolean("autoComplete", true)
         set(v) = sp.edit().putBoolean("autoComplete", v).apply()
 
     /** Stop timer in seconds: 60, 90, 120, 150 or 180 (v0.5.3). */
     var arrivalDwellSeconds: Int
-        get() = sp.getInt("arrivalDwellSeconds", ArrivalRules.DEFAULT_DWELL_SECONDS).takeIf { it in ArrivalRules.DWELL_CHOICES_SECONDS } ?: ArrivalRules.DEFAULT_DWELL_SECONDS
+        get() = sp.getInt("arrivalDwellSeconds", DEFAULT_STOP_TIMER_SECONDS).takeIf { it in ArrivalRules.DWELL_CHOICES_SECONDS } ?: DEFAULT_STOP_TIMER_SECONDS
         set(v) = sp.edit().putInt("arrivalDwellSeconds", v).apply()
 
     /** Arrival zone radius in metres: 100, 150 or 250. */
@@ -46,4 +59,14 @@ class Prefs(context: Context) {
     var voiceCheckList: Boolean
         get() = sp.getBoolean("voiceCheckList", false)
         set(v) = sp.edit().putBoolean("voiceCheckList", v).apply()
+
+    /** v0.13.0: the one-time "Let Truckie open Maps by itself?" question has been asked. */
+    var openMapsAsked: Boolean
+        get() = sp.getBoolean("openMapsAsked", false)
+        set(v) = sp.edit().putBoolean("openMapsAsked", v).apply()
+
+    companion object {
+        /** v0.13.0: the app starts with a 1:00 stop timer (the core rules keep 2:00 for their tests). */
+        const val DEFAULT_STOP_TIMER_SECONDS = 60
+    }
 }

@@ -4,6 +4,20 @@ Versions follow X.Y.Z: X for primary releases, Y for user-visible changes and fe
 fixes and looks (colours, design, logo). Since v0.12.1 every change ships straight from `main` as a
 full release with no letter. Sections marked "experimental" are older test builds (letter e).
 
+## v0.13.0 — 2026-12-08
+
+- **Copy address.** Tap a stop in the list: "Copy address" sits right under "Navigate here" and puts
+  the address on the clipboard, with an "Address copied" note.
+- **Map view.** New **Map** button in the title bar shows every stop still to do on an OpenStreetMap
+  map (free, no key): pickups are yellow pins, drop-offs blue, numbered in driving order, and it zooms
+  to fit them all as it opens. Tap a pin for its address; pinch to zoom.
+- **New defaults.** Auto-complete on arrival is now on, with a 1:00 stop timer and a 250 m zone.
+  Phones that already have Truckie switch to these once; change them in ⋮ as before and they stick.
+  "Open Maps by itself" needs Android's OK, so Truckie asks once ("Let Truckie open Maps by itself?").
+- **Split screen setup, step by step.** "Start split screen from full screen" now explains what to tap
+  instead of dropping you in Accessibility settings, including Android 13+'s "Allow restricted
+  settings" step for apps installed from a download, with App info and Accessibility buttons.
+
 ## v0.12.1 — 2026-12-07
 
 Full release of everything tested on experimental since v0.6.0 (the last test build was v0.12.1e).

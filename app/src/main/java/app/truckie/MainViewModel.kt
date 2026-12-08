@@ -65,9 +65,9 @@ data class UiState(
     val update: Release? = null,
     val updateBusy: Boolean = false,
     /** Auto-complete on arrival (⋮ menu, remembered). */
-    val autoComplete: Boolean = false,
+    val autoComplete: Boolean = true,
     val arrivalRadiusM: Int = ArrivalRules.DEFAULT_RADIUS_M,
-    val arrivalDwellSeconds: Int = ArrivalRules.DEFAULT_DWELL_SECONDS,
+    val arrivalDwellSeconds: Int = Prefs.DEFAULT_STOP_TIMER_SECONDS,
     /** What the arrival watcher sees right now, shown under the next stop. */
     val arrival: ArrivalState = ArrivalState.Idle,
     val arrivalRunning: Boolean = false,

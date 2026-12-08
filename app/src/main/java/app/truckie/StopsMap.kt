@@ -1,6 +1,13 @@
 package app.truckie
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Looper
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -8,6 +15,7 @@ import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,23 +23,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -48,6 +64,8 @@ import java.io.File
 /** Pin colours: yellow for pickups, blue for drop-offs (Aurora, v0.13.0). */
 private const val PICKUP_YELLOW = 0xFFFFC107.toInt()
 private const val DROPOFF_BLUE = 0xFF1565C0.toInt()
+/** "You are here" truck (v0.14.0): green, so it never gets mixed up with a stop. */
+private const val HERE_GREEN = 0xFF2E7D32.toInt()
 
 /**
  * v0.13.0: Map view. Every stop still to do on an OpenStreetMap map (free, no API key), numbered in
@@ -57,22 +75,36 @@ private const val DROPOFF_BLUE = 0xFF1565C0.toInt()
 fun StopsMapDialog(stops: List<Stop>, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
+            val here = rememberHere()
             Column(Modifier.fillMaxSize()) {
+                // v0.14.0: a round ✕ in the upper left, then the title; the legend gets its own line so
+                // nothing is squashed or pushed off screen in a narrow split-screen half.
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("Map · ${stops.size} to go", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    CloseX(onClose)
+                    Text(
+                        "Map · ${stops.size} to go", Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Legend(Color(PICKUP_YELLOW), "Pickup")
                     Legend(Color(DROPOFF_BLUE), "Drop-off")
-                    Button(onClick = onClose) { Text("Close") }
+                    Legend(Color(HERE_GREEN), "You")
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (stops.isEmpty()) {
+                    if (stops.isEmpty() && here == null) {
                         Text("No stops to show yet.", Modifier.align(Alignment.Center))
                     } else {
-                        OsmMap(stops)
+                        OsmMap(stops, here)
                     }
                 }
                 // OpenStreetMap's licence asks for this credit on screen.
@@ -80,6 +112,60 @@ fun StopsMapDialog(stops: List<Stop>, onClose: () -> Unit) {
             }
         }
     }
+}
+
+/** Mid-sized round ✕: 40 dp circle (48 dp touch area), easy to hit without hogging the map. */
+@Composable
+private fun CloseX(onClose: () -> Unit) {
+    Box(
+        Modifier
+            .size(48.dp)
+            .clickable(onClick = onClose)
+            .semantics { contentDescription = "Close map" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("✕", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * The phone's position while the map is open: last known fix straight away, then live GPS/network
+ * updates every few seconds. Null without location permission or before any fix.
+ */
+@SuppressLint("MissingPermission") // Checked just below.
+@Composable
+private fun rememberHere(): GeoPoint? {
+    val context = LocalContext.current
+    var here by remember { mutableStateOf<GeoPoint?>(null) }
+    DisposableEffect(Unit) {
+        val allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        var best: Location? = null
+        val listener = LocationListener { loc ->
+            // Prefer a newer fix; ignore a coarse network fix that is older than the one we have.
+            val b = best
+            if (b == null || loc.time >= b.time) {
+                best = loc
+                here = GeoPoint(loc.latitude, loc.longitude)
+            }
+        }
+        if (allowed) {
+            Places(context).here()?.let { here = GeoPoint(it.lat, it.lng) }
+            for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+                runCatching {
+                    if (lm.isProviderEnabled(p)) lm.requestLocationUpdates(p, 3_000L, 5f, listener, Looper.getMainLooper())
+                }
+            }
+        }
+        onDispose { runCatching { lm.removeUpdates(listener) } }
+    }
+    return here
 }
 
 @Composable
@@ -92,7 +178,7 @@ private fun Legend(colour: Color, label: String) {
 }
 
 @Composable
-private fun OsmMap(stops: List<Stop>) {
+private fun OsmMap(stops: List<Stop>, here: GeoPoint?) {
     val context = LocalContext.current
     val map = remember {
         setUpOsmdroid(context)
@@ -105,6 +191,17 @@ private fun OsmMap(stops: List<Stop>) {
             zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.SHOW_AND_FADEOUT)
         }
     }
+    val truck = remember {
+        Marker(map).apply {
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            icon = truckIcon(context)
+            title = "You are here"
+            setInfoWindow(null) // just a marker; tapping it shouldn't pop a bubble over the map
+        }
+    }
+    // What the map was last zoomed for. It re-fits when the stops change or the first GPS fix turns up,
+    // but not on every position update, so it never yanks the view away while you're panning.
+    val fitted = remember { arrayOfNulls<Any>(2) }
     DisposableEffect(map) {
         map.onResume()
         onDispose { map.onPause(); map.onDetach() }
@@ -113,43 +210,49 @@ private fun OsmMap(stops: List<Stop>) {
         factory = { map },
         modifier = Modifier.fillMaxSize(),
         update = { view ->
-            view.overlays.removeAll { it is Marker }
-            stops.forEachIndexed { i, stop ->
-                val pickup = stop.type == StopType.PICKUP
-                view.overlays += Marker(view).apply {
-                    position = GeoPoint(stop.location.lat, stop.location.lng)
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    icon = pinIcon(context, i + 1, if (pickup) PICKUP_YELLOW else DROPOFF_BLUE, pickup)
-                    title = "${i + 1}. ${if (pickup) "PICKUP · " else ""}${stop.address}"
+            if (fitted[0] != stops) {
+                view.overlays.removeAll { it is Marker }
+                stops.forEachIndexed { i, stop ->
+                    val pickup = stop.type == StopType.PICKUP
+                    view.overlays += Marker(view).apply {
+                        position = GeoPoint(stop.location.lat, stop.location.lng)
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                        icon = pinIcon(context, i + 1, if (pickup) PICKUP_YELLOW else DROPOFF_BLUE, pickup)
+                        title = "${i + 1}. ${if (pickup) "PICKUP · " else ""}${stop.address}"
+                    }
                 }
             }
+            if (here != null) {
+                truck.position = here
+                // Drawn last, so the truck sits on top of any pin it's parked on.
+                view.overlays.remove(truck)
+                view.overlays += truck
+            }
             view.invalidate()
-            fitAll(view, stops)
+            val hadFix = fitted[1] != null
+            if (fitted[0] != stops || (here != null && !hadFix)) {
+                fitAll(view, stops.map { GeoPoint(it.location.lat, it.location.lng) } + listOfNotNull(here))
+                fitted[0] = stops
+                if (here != null) fitted[1] = here
+            }
         },
     )
 }
 
-/** Zooms so every stop is on screen, once the map knows its size. */
-private fun fitAll(view: MapView, stops: List<Stop>) {
-    val points = stops.map { GeoPoint(it.location.lat, it.location.lng) }
-    view.addOnFirstLayoutListener { _, _, _, _, _ ->
+/** Zooms so every stop (and the truck) is on screen, once the map knows its size. */
+private fun fitAll(view: MapView, points: List<GeoPoint>) {
+    if (points.isEmpty()) return
+    fun fit() {
         if (points.size == 1) {
             view.controller.setZoom(15.0)
             view.controller.setCenter(points[0])
         } else {
-            val box = BoundingBox.fromGeoPointsSafe(points)
             // A tiny box (stops next door to each other) would zoom in absurdly far; cap it.
-            view.zoomToBoundingBox(box, false, 120, 17.0, null)
-        }
-    }
-    // Already laid out (e.g. the stops changed while the map was open): fit straight away.
-    if (view.width > 0 && view.height > 0) {
-        if (points.size == 1) {
-            view.controller.setZoom(15.0); view.controller.setCenter(points[0])
-        } else {
             view.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(points), false, 120, 17.0, null)
         }
     }
+    // Already laid out (e.g. the stops changed while the map was open): fit straight away.
+    if (view.width > 0 && view.height > 0) fit() else view.addOnFirstLayoutListener { _, _, _, _, _ -> fit() }
 }
 
 /** OpenStreetMap's tile servers want a real app name, and the tile cache stays in Truckie's own cache folder. */
@@ -159,6 +262,38 @@ private fun setUpOsmdroid(context: Context) {
     val base = File(context.cacheDir, "osmdroid")
     conf.osmdroidBasePath = base
     conf.osmdroidTileCache = File(base, "tiles")
+}
+
+/** "You are here": a green disc with a white edge and a little white truck on it. */
+private fun truckIcon(context: Context): BitmapDrawable {
+    val d = context.resources.displayMetrics.density
+    val w = (36 * d).toInt()
+    val bmp = Bitmap.createBitmap(w, w, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val r = w / 2f
+    val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+    val green = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = HERE_GREEN }
+    c.drawCircle(r, r, r, white)
+    c.drawCircle(r, r, r - 2.5f * d, green)
+    // Truck facing right, about 22 x 13 dp, centred: cargo box, cab with a window, two wheels.
+    val left = r - 11 * d
+    val top = r - 7 * d
+    c.drawRoundRect(left, top, left + 13 * d, top + 10 * d, 1.5f * d, 1.5f * d, white) // box
+    val cab = Path().apply {
+        moveTo(left + 14 * d, top + 3 * d)
+        lineTo(left + 19 * d, top + 3 * d)
+        lineTo(left + 22 * d, top + 6.5f * d)
+        lineTo(left + 22 * d, top + 10 * d)
+        lineTo(left + 14 * d, top + 10 * d)
+        close()
+    }
+    c.drawPath(cab, white)
+    c.drawRect(left + 15.5f * d, top + 4.3f * d, left + 18.6f * d, top + 6.5f * d, green) // window
+    for (x in listOf(left + 4 * d, left + 17.5f * d)) {
+        c.drawCircle(x, top + 11 * d, 2.6f * d, green)
+        c.drawCircle(x, top + 11 * d, 1.9f * d, white)
+    }
+    return BitmapDrawable(context.resources, bmp)
 }
 
 /** A teardrop pin with the stop number on it. */

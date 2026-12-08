@@ -21,7 +21,7 @@ fun quoted(name: String, default: String = "") = "\"${prop(name, default)}\""
 // every merge to main is a full release, so bump this in each PR. Pick the next number
 // from what the change is (Z for fixes and behind-the-scenes, Y for features users notice).
 // CI reads this line, so keep it as one plain string.
-val baseVersionName = "0.12.1"
+val baseVersionName = "0.13.0"
 
 // GitHub Actions' run number: always rising, across both branches.
 val ciBuild: Int? = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.takeIf { it > 11 }
@@ -120,6 +120,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Hold-and-drag re-ordering in the stop list.
     implementation("sh.calvin.reorderable:reorderable:2.4.3")
+    // v0.13.0 Map view: OpenStreetMap tiles, free and no API key.
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
     // Android Auto screens (same library and version as pinnr).
     implementation("androidx.car.app:app:1.4.0")
     implementation("androidx.car.app:app-projected:1.4.0")

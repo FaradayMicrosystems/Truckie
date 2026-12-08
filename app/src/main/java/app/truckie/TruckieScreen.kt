@@ -124,6 +124,10 @@ fun TruckieScreen(
     val shortWindow = LocalConfiguration.current.screenHeightDp < 500
     var collapsed by rememberSaveable { mutableStateOf(prefs.headerCollapsed || shortWindow) }
     var sideBySide by remember { mutableStateOf(prefs.splitScreenAdjacent) }
+    var showMap by rememberSaveable { mutableStateOf(false) }
+    var showSplitGuide by remember { mutableStateOf(false) }
+    // v0.13.0: "Open Maps by itself" is on by default, but Android makes the driver grant it, so ask once.
+    var askOpenMaps by remember { mutableStateOf(state.autoComplete && !state.canOpenMaps && !prefs.openMapsAsked) }
     val listState = rememberLazyListState()
     // The title bar slides away as you scroll down the run and comes back as soon as you scroll up.
     val barScroll = TopAppBarDefaults.enterAlwaysScrollBehavior(
@@ -141,6 +145,10 @@ fun TruckieScreen(
                     titleContentColor = Color.White, actionIconContentColor = Color.White,
                 ),
                 actions = {
+                    // v0.13.0: every stop on a map, pickups yellow, drop-offs blue.
+                    TextButton(onClick = { showMap = true }) {
+                        Text("Map", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
                     if (Features.OPTIMIZE) {
                         // Wider, two lines: shows which mode Optimize will use before you tap.
                         TextButton(
@@ -181,11 +189,8 @@ fun TruckieScreen(
                                 // v0.11.0: lets Truckie start split screen itself when it is full screen.
                                 DropdownMenuItem(
                                     text = { Text((if (SplitScreenHelper.isOn) "    ☑ " else "    ☐ ") + "Start split screen from full screen") },
-                                    onClick = {
-                                        menuOpen = false
-                                        android.widget.Toast.makeText(context, "Tap \"Truckie split screen\" and turn it on" + if (SplitScreenHelper.isOn) " (it's on; turn off here)" else "", android.widget.Toast.LENGTH_LONG).show()
-                                        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                                    },
+                                    // v0.13.0: explain the steps first instead of dropping the driver in Settings.
+                                    onClick = { menuOpen = false; showSplitGuide = true },
                                 )
                             }
                             DropdownMenuItem(
@@ -308,6 +313,23 @@ fun TruckieScreen(
       }
     }
 
+    if (showMap) StopsMapDialog(state.stops.open, onClose = { showMap = false })
+    if (showSplitGuide) SplitScreenGuide(onClose = { showSplitGuide = false })
+    if (askOpenMaps) {
+        AlertDialog(
+            onDismissRequest = { askOpenMaps = false; prefs.openMapsAsked = true },
+            title = { Text("Let Truckie open Maps by itself?") },
+            text = {
+                Text(
+                    "When auto-complete ticks off a stop, Truckie can open Maps or Waze to the next one without you " +
+                        "touching the phone. Android needs your OK for that once.\n\n" +
+                        "Tap Allow, find Truckie in the list, turn on \"Allow display over other apps\", then press Back."
+                )
+            },
+            confirmButton = { Button(onClick = { askOpenMaps = false; prefs.openMapsAsked = true; allowOpenMaps() }) { Text("Allow") } },
+            dismissButton = { TextButton(onClick = { askOpenMaps = false; prefs.openMapsAsked = true }) { Text("Not now") } },
+        )
+    }
     if (state.askNavigateNext) state.stops.next?.let { next ->
         NavigateNextDialog(next, state.navApp, onYes = { vm.dismissNavigateNext(); navigate(next) }, onNo = vm::dismissNavigateNext)
     }
@@ -614,6 +636,7 @@ private fun RunHeader(open: Int, done: Int, canDrag: Boolean) {
 @Composable
 private fun OpenStopRow(number: Int, stop: Stop, vm: MainViewModel, navigate: (Stop) -> Unit, dragModifier: Modifier) {
     var menu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     Box {
         Row(
             Modifier.fillMaxWidth().then(dragModifier).clickable { menu = true }.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -642,6 +665,8 @@ private fun OpenStopRow(number: Int, stop: Stop, vm: MainViewModel, navigate: (S
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text("Navigate here") }, onClick = { menu = false; navigate(stop) })
+            // v0.13.0: paste the address into another app (work PDA notes, texts, a different map).
+            DropdownMenuItem(text = { Text("Copy address") }, onClick = { menu = false; copyAddress(context, stop.address) })
             if (Features.MANUAL_REORDER) {
                 DropdownMenuItem(text = { Text("Make next stop") }, onClick = { menu = false; vm.makeNext(stop.id) })
                 DropdownMenuItem(text = { Text("Move up") }, onClick = { menu = false; vm.move(stop.id, -1) })
@@ -751,3 +776,65 @@ private fun GpsBadge(a: ArrivalState, modifier: Modifier = Modifier) {
 
 private val GpsYellow = Color(0xFFFFC400)
 private val GpsGreen = Color(0xFF4CDB5C)
+
+/** v0.13.0: puts a stop's address on the clipboard and says so. */
+private fun copyAddress(context: android.content.Context, address: String) {
+    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
+    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Stop address", address))
+    android.widget.Toast.makeText(context, "Address copied", android.widget.Toast.LENGTH_SHORT).show()
+}
+
+/**
+ * v0.13.0: step-by-step setup for "Start split screen from full screen" (the Truckie split screen
+ * accessibility helper). Android 13+ greys out accessibility for apps installed from a downloaded APK
+ * ("Restricted setting") until the driver allows it in App info, so that step comes first.
+ */
+@Composable
+private fun SplitScreenGuide(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val restricted = android.os.Build.VERSION.SDK_INT >= 33
+    val on = SplitScreenHelper.isOn
+    fun open(intent: android.content.Intent) = runCatching { context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    val appInfo = {
+        open(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}")))
+    }
+    val accessibility = {
+        // Straight to Truckie's own switch where the phone supports it, else the Accessibility list.
+        val direct = restricted && open(
+            android.content.Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                .putExtra(android.content.Intent.EXTRA_COMPONENT_NAME, android.content.ComponentName(context, SplitScreenHelper::class.java).flattenToString())
+        )
+        if (!direct) open(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(if (on) "Split screen helper is on" else "Start split screen from full screen") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (on) {
+                    Text("It's working. When Truckie is full screen and you tap Navigate, Truckie moves to one half and Maps opens in the other.\n\nTo turn it off, tap Accessibility below and switch off \"Truckie split screen\".")
+                } else {
+                    Text("This lets Truckie split the screen by itself when you tap Navigate, so Maps opens in the other half. Android wants you to switch it on yourself, once.\n")
+                    if (restricted) {
+                        Text("Step 1: allow it", fontWeight = FontWeight.Bold)
+                        Text("Tap App info. Tap ⋮ in the top corner, then \"Allow restricted settings\" and confirm. No ⋮ or no such option? Skip to step 2.\n")
+                        Text("Step 2: switch it on", fontWeight = FontWeight.Bold)
+                    } else {
+                        Text("Switch it on", fontWeight = FontWeight.Bold)
+                    }
+                    Text("Tap Accessibility. Open \"Truckie split screen\" (it may be under \"Installed apps\" or \"Downloaded apps\"), turn it on and tap Allow. Then press Back to return here.\n")
+                    Text("Greyed out, or it says \"Restricted setting\"? Do step 1 first.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onClose(); accessibility() }) { Text("Accessibility") }
+        },
+        dismissButton = {
+            Row {
+                if (restricted && !on) TextButton(onClick = { appInfo() }) { Text("App info") }
+                TextButton(onClick = onClose) { Text("Close") }
+            }
+        },
+    )
+}

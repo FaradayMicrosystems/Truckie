@@ -24,6 +24,9 @@ Only what a feature needs, at the moment you use it, sent directly from your pho
 - **Address search:** the text you type is sent to Photon (photon.komoot.io) to find the location.
 - **Optimize by road:** the coordinates of your stops and your current position are sent to the
   OSRM routing service (router.project-osrm.org) to get road distances.
+- **Map view:** to draw the map, your phone downloads map pictures (tiles) for the area around your
+  stops from OpenStreetMap (tile.openstreetmap.org). Your stops' addresses are not sent; the pins are
+  drawn on your phone.
 - **Navigation:** the next stop's address or coordinates are handed to Google Maps or Waze on your
   phone (or in Android Auto). Those apps follow their own privacy policies.
 

@@ -22,10 +22,11 @@ around Waze's stop limit.
   2. Tap it: the stop is struck out into **Done** (tap **Restore** to undo a misclick).
   3. **Navigate to next stop?** counts down 5 seconds. No tap = Yes: Google Maps or Waze opens
      already navigating. **No** keeps you in Truckie.
-- **Auto-complete on arrival** (v0.5, off until you turn it on in ⋮): stop within 250 m of the
-  next stop for 2 minutes (the stop timer, 1:00 to 3:00 in ⋮) and Truckie does what the green button does, then opens navigation to
+- **Auto-complete on arrival** (v0.5, on by default since v0.13.0, turn off in ⋮): stop within 250 m of the
+  next stop for 1 minute (the stop timer, 1:00 to 3:00 in ⋮) and Truckie does what the green button does, then opens navigation to
   the next stop after 5 seconds. See [Auto-complete on arrival](#auto-complete-on-arrival).
-- **Tap a stop** to navigate there, switch pickup/delivery, or remove it.
+- **Tap a stop** to navigate there, copy its address, switch pickup/delivery, or remove it.
+- **Map** (title bar, v0.13.0): every stop to do on an OpenStreetMap map, pickups yellow, drop-offs blue, zoomed to fit.
 - **Menu (⋮):** Google Maps or Waze, **Auto-complete on arrival** (with arrival zone and
   **Open Maps by itself**), **Undo optimize** (back to the order added), check for updates, clear all stops.
 - **Update check** on launch against this repo's latest GitHub Release: **Update now / Later**.
@@ -41,7 +42,7 @@ Turn on in **⋮ > Auto-complete on arrival**. A stop is ticked off only when **
   Truckie while already parked, or two stops on one street without moving the truck, needs a tap.
 - A GPS reading accurate to **±30 m or better** puts you inside the **arrival zone** (250 m by
   default for big industrial sites; ⋮ > Arrival zone switches 100 / 150 / 250 m). Less accurate readings are ignored.
-- You stay **under 7 km/h for the stop timer** (2:00 by default; ⋮ > Stop timer switches 1:00 / 1:30 / 2:00 / 2:30 / 3:00) (walking to the door still counts). Leaving the
+- You stay **under 7 km/h for the stop timer** (1:00 by default; ⋮ > Stop timer switches 1:00 / 1:30 / 2:00 / 2:30 / 3:00) (walking to the door still counts). Leaving the
   zone or driving off resets the clock to zero.
 
 Then: the stop is struck out, a notification says **Done: <address>** with **Undo** and

@@ -4,6 +4,14 @@ Versions follow X.Y.Z: X for primary releases, Y for user-visible changes and fe
 fixes and looks (colours, design, logo). Since v0.12.1 every change ships straight from `main` as a
 full release with no letter. Sections marked "experimental" are older test builds (letter e).
 
+## v0.14.0 — 2026-12-08
+
+- **You are here.** The map now shows a little green truck where you are, live while the map is open
+  (GPS, updates every few seconds), and the opening zoom fits the truck in with all your stops.
+- **✕ to close the map.** A round ✕ in the upper left closes the map and takes you back to the list.
+  The title and legend no longer share one row, so nothing gets squashed or pushed off screen in a
+  narrow split-screen half.
+
 ## v0.13.0 — 2026-12-08
 
 - **Copy address.** Tap a stop in the list: "Copy address" sits right under "Navigate here" and puts

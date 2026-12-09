@@ -42,7 +42,8 @@ object Updater {
         } else {
             val json = Http.get(Updates.latestReleaseUrl(BuildConfig.UPDATE_REPO), headers("application/vnd.github+json"))
             val latest = Updates.latest(json)
-            if (latest != null && Updates.compareVersions(latest.tag, version) > 0) UpdateCheck.Newer(latest)
+            // compareFull, so 1.13b -> 1.13c -> 1.13 count as updates too.
+            if (latest != null && Updates.compareFull(latest.tag, version) > 0) UpdateCheck.Newer(latest)
             else UpdateCheck.UpToDate(latest?.tag)
         }
     } catch (e: HttpStatusException) {

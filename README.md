@@ -112,7 +112,7 @@ key and billing) is a change to `Osrm.kt` and `MainViewModel.optimize()` only.
 ## Install
 
 - **Stable** (what drivers should use): https://github.com/FaradayMicrosystems/truckie/releases/latest
-  (download `truckie-vX.Y.Z.apk` under **Assets**).
+  (download `truckie-vX.Yb.apk` under **Assets**, e.g. `truckie-v1.13b.apk`).
 - Older `vX.Y.Ze+N` experimental pre-releases (up to v0.12.1e) are kept for history; new work no longer
   goes there.
 
@@ -144,24 +144,21 @@ and `./gradlew :core:test` for the unit tests.
 
 ## Releases
 
-**Version numbers (X.Y.Z, always three digits):** X = primary releases only. Y = changes users
-will notice: features, experimental features, anything that changes how Truckie works. Z = minor
-fixes and cosmetic tweaks (colours, design, logo). Experimental builds carry the letter
-**e** (experimental), e.g. `0.5.3e`; stable releases carry no letter. (Builds before 0.5.3e+40 used
-a alpha, b beta, c release candidate; they still update normally.)
+**Version numbers (since 1.13b, 2026-12-09): X.Y plus a stage letter.** Truckie is in beta, so
+versions are two numbers and **b**: `1.13b`, then `1.14b`, and so on. X = primary releases only;
+Y goes up with every release (there is no third number any more). The letter is the stage:
+a alpha, b beta, c release candidate, no letter once stable. Up to 0.14.1 versions were X.Y.Z;
+older installs update to 1.13b normally.
 
-**Since v0.12.1 (2026-12-07) everything goes to `main`.** Aurora's rule: Truckie is out of the
-testing phase, so all work, new features included, ships straight to `main`. The `experimental`
-branch is retired (kept for history).
+**Everything goes to `main`** (since v0.12.1). The `experimental` branch is retired (kept for history).
 
-- **All new work** goes in a PR to `main`. Bump `baseVersionName` in `app/build.gradle.kts` (no
-  letter) by what the change is: Z for fixes and behind-the-scenes work, Y for features users notice.
-  Add a dated `## vX.Y.Z — YYYY-MM-DD` CHANGELOG section.
-- Merging publishes the full release `vX.Y.Z` (`truckie-vX.Y.Z.apk` plus the Play AAB), marked Latest.
-  `main` refuses a lettered version, so every merge is a real release.
-- `versionCode` is GitHub's build number (the `+<build>`), so every new APK installs over every older one.
-- The in-app update check offers every new release on `main`. Old experimental (e) installs also see
-  it, because a stable version beats the matching e build (0.12.1 beats 0.12.1e+59).
+- **All new work** goes in a PR to `main`. Bump `baseVersionName` in `app/build.gradle.kts`
+  (e.g. `1.13b` to `1.14b`) and add a dated `## v1.14b — YYYY-MM-DD` CHANGELOG section.
+- Merging publishes the release `v1.14b` (`truckie-v1.14b.apk` plus the Play AAB), marked Latest.
+  `main` refuses only an `e` version.
+- `versionCode` is GitHub's build number, so every new APK installs over every older one.
+- The in-app update check offers every newer release on `main`, and counts the stage letter too
+  (1.13b < 1.13c < 1.13).
 
 ## Project layout
 

@@ -1,8 +1,16 @@
 # Changelog
 
-Versions follow X.Y.Z: X for primary releases, Y for user-visible changes and features, Z for minor
-fixes and looks (colours, design, logo). Since v0.12.1 every change ships straight from `main` as a
-full release with no letter. Sections marked "experimental" are older test builds (letter e).
+Since 1.13b (beta) versions are X.Y plus a stage letter: a alpha, b beta, c release candidate, none
+once stable; Y goes up with every release. Up to 0.14.1 they were X.Y.Z (X primary releases, Y
+features, Z fixes and looks). Every change ships straight from `main`. Sections marked
+"experimental" are older test builds (letter e).
+
+## v1.13b — 2026-12-09
+
+- **Beta.** Truckie is now in beta, and versions are two numbers plus the stage letter (1.13b).
+  Installs on 0.14.1 or older update to it as normal.
+- **Solid orange truck.** "You are here" on the map is now a solid orange truck with a white edge,
+  much easier to spot than the outline.
 
 ## v0.14.1 — 2026-12-09
 

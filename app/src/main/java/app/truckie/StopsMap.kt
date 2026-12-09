@@ -64,7 +64,7 @@ import java.io.File
 /** Pin colours: yellow for pickups, blue for drop-offs (Aurora, v0.13.0). */
 private const val PICKUP_YELLOW = 0xFFFFC107.toInt()
 private const val DROPOFF_BLUE = 0xFF1565C0.toInt()
-/** "You are here" truck (v0.14.1): orange outline truck, no pin or disc, so it never looks like a stop. */
+/** "You are here" truck (1.13b): solid orange truck, no pin or disc, so it never looks like a stop. */
 private const val HERE_ORANGE = 0xFFFF6D00.toInt()
 
 /**
@@ -265,8 +265,8 @@ private fun setUpOsmdroid(context: Context) {
 }
 
 /**
- * "You are here" (v0.14.1): a 2D side-view truck drawn as an orange outline, facing right, with a
- * white halo so it reads on any map colour. No disc and no pin shape, so it can't pass for a stop.
+ * "You are here" (1.13b): a solid orange 2D side-view truck facing right, with a white edge so it
+ * stands out on any map colour. No disc and no pin shape, so it can't pass for a stop.
  */
 private fun truckIcon(context: Context): BitmapDrawable {
     val d = context.resources.displayMetrics.density
@@ -276,36 +276,27 @@ private fun truckIcon(context: Context): BitmapDrawable {
     fun y(v: Float) = (v + 1f) * d
     val box = android.graphics.RectF(x(2f), y(3f), x(27f), y(20f))
     val cab = Path().apply {
-        moveTo(x(29f), y(20f)); lineTo(x(29f), y(8f)); lineTo(x(36f), y(8f))
+        moveTo(x(27f), y(20f)); lineTo(x(27f), y(8f)); lineTo(x(36f), y(8f))
         lineTo(x(41.5f), y(14f)); lineTo(x(42f), y(20f)); close()
     }
     val window = Path().apply {
-        moveTo(x(31f), y(10f)); lineTo(x(35.3f), y(10f)); lineTo(x(38.6f), y(14f)); lineTo(x(31f), y(14f)); close()
+        moveTo(x(30f), y(10f)); lineTo(x(35.3f), y(10f)); lineTo(x(38.6f), y(14f)); lineTo(x(30f), y(14f)); close()
     }
     val wheels = listOf(x(9f), x(35f))
     val wheelY = y(22f)
-    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE6FFFFFF.toInt() }
-    val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 5f * d
-        strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
+    val wheelR = 3.8f * d
+    val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 4f * d; strokeJoin = Paint.Join.ROUND
     }
-    val line = Paint(halo).apply { color = HERE_ORANGE; strokeWidth = 2.2f * d }
-    fun draw(p: Paint, withLine: Boolean) {
-        c.drawRoundRect(box, 2f * d, 2f * d, p)
-        c.drawPath(cab, p)
-        if (withLine) {
-            c.drawPath(window, p)
-            c.drawLine(x(27f), y(18f), x(29f), y(18f), p) // coupling between box and cab
-        }
-        for (wx in wheels) c.drawCircle(wx, wheelY, 3.6f * d, p)
-    }
-    // Halo first, then a pale fill so the outline doesn't vanish over busy streets, then the orange lines.
-    draw(halo, true)
-    c.drawRoundRect(box, 2f * d, 2f * d, fill); c.drawPath(cab, fill)
-    for (wx in wheels) c.drawCircle(wx, wheelY, 3.6f * d, fill)
-    draw(line, true)
-    val hub = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = HERE_ORANGE }
-    for (wx in wheels) c.drawCircle(wx, wheelY, 1.2f * d, hub)
+    val orange = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = HERE_ORANGE }
+    val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+    // White edge first, then the solid orange body on top; window and hubcaps in white.
+    c.drawRoundRect(box, 2f * d, 2f * d, edge); c.drawPath(cab, edge)
+    for (wx in wheels) c.drawCircle(wx, wheelY, wheelR, edge)
+    c.drawRoundRect(box, 2f * d, 2f * d, orange); c.drawPath(cab, orange)
+    c.drawRect(x(26.6f), y(3f), x(27.6f), y(20f), white) // thin gap between box and cab
+    c.drawPath(window, white)
+    for (wx in wheels) { c.drawCircle(wx, wheelY, wheelR, white); c.drawCircle(wx, wheelY, wheelR - 1.2f * d, orange); c.drawCircle(wx, wheelY, 1.3f * d, white) }
     return BitmapDrawable(context.resources, bmp)
 }
 

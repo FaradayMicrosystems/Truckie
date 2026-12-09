@@ -16,11 +16,27 @@ class ChannelTest {
 
     @Test fun versionNames() {
         assertTrue(Updates.isExperimental("0.5.3a+27"))
-        assertTrue(Updates.isExperimental("v0.5.3c"))
+        // Since 1.13b, a/b/c letters on their own are full releases from main, not experimental builds.
+        assertFalse(Updates.isExperimental("v1.13b"))
+        assertFalse(Updates.isExperimental("1.13c"))
+        assertTrue(Updates.isExperimental("1.13e"))
         assertFalse(Updates.isExperimental("0.5.2"))
         assertEquals(27, Updates.expBuild("0.5.3a+27"))
         assertNull(Updates.expBuild("0.5.2"))
         assertEquals(0, Updates.compareVersions("0.5.3a+27", "v0.5.3"))
+    }
+
+    @Test fun betaVersionsUpdate() {
+        // Old X.Y.Z installs move up to the new two-number beta versions, and beta -> RC -> stable all count.
+        assertTrue(Updates.compareFull("v1.13b", "0.14.1") > 0)
+        assertTrue(Updates.compareFull("v1.13c", "1.13b") > 0)
+        assertTrue(Updates.compareFull("v1.13", "1.13c") > 0)
+        assertTrue(Updates.compareFull("v1.14b", "1.13b") > 0)
+        assertEquals(0, Updates.compareFull("v1.13b", "1.13b"))
+        val latest = """{"tag_name":"v1.13b","name":"Truckie v1.13b","body":"n","draft":false,"prerelease":false,
+            "assets":[{"name":"truckie-v1.13b.apk","url":"u","browser_download_url":"b"}]}"""
+        assertEquals("v1.13b", Updates.newerRelease(latest, "0.14.1")?.tag)
+        assertNull(Updates.newerRelease(latest, "1.13b"))
     }
 
     @Test fun fullOrdering() {

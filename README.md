@@ -112,7 +112,7 @@ key and billing) is a change to `Osrm.kt` and `MainViewModel.optimize()` only.
 ## Install
 
 - **Stable** (what drivers should use): https://github.com/FaradayMicrosystems/truckie/releases/latest
-  (download `truckie-vX.Yb.apk` under **Assets**, e.g. `truckie-v1.13b.apk`).
+  (download `truckie-vX.Yb.apk` under **Assets**, e.g. `truckie-v1.14b.apk`).
 - Older `vX.Y.Ze+N` experimental pre-releases (up to v0.12.1e) are kept for history; new work no longer
   goes there.
 
@@ -144,21 +144,21 @@ and `./gradlew :core:test` for the unit tests.
 
 ## Releases
 
-**Version numbers (since 1.13b, 2026-12-09): X.Y plus a stage letter.** Truckie is in beta, so
-versions are two numbers and **b**: `1.13b`, then `1.14b`, and so on. X = primary releases only;
+**Version numbers (since 1.14b, 2026-12-09): X.Y plus a stage letter.** Truckie is in beta, so
+versions are two numbers and **b**: `1.14b`, then `1.15b`, and so on. X = primary releases only;
 Y goes up with every release (there is no third number any more). The letter is the stage:
 a alpha, b beta, c release candidate, no letter once stable. Up to 0.14.1 versions were X.Y.Z;
-older installs update to 1.13b normally.
+older installs update to 1.14b normally.
 
 **Everything goes to `main`** (since v0.12.1). The `experimental` branch is retired (kept for history).
 
 - **All new work** goes in a PR to `main`. Bump `baseVersionName` in `app/build.gradle.kts`
-  (e.g. `1.13b` to `1.14b`) and add a dated `## v1.14b — YYYY-MM-DD` CHANGELOG section.
-- Merging publishes the release `v1.14b` (`truckie-v1.14b.apk` plus the Play AAB), marked Latest.
+  (e.g. `1.14b` to `1.15b`) and add a dated `## v1.15b — YYYY-MM-DD` CHANGELOG section.
+- Merging publishes the release `v1.15b` (`truckie-v1.15b.apk` plus the Play AAB), marked Latest.
   `main` refuses only an `e` version.
 - `versionCode` is GitHub's build number, so every new APK installs over every older one.
 - The in-app update check offers every newer release on `main`, and counts the stage letter too
-  (1.13b < 1.13c < 1.13).
+  (1.14b < 1.14c < 1.14).
 
 ## Project layout
 

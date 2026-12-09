@@ -22,7 +22,7 @@ object Updates {
      */
     fun isExperimental(version: String): Boolean {
         val v = version.trim()
-        // Since 1.13b, main ships alpha/beta/RC letters as full releases ("1.13b"), so only an "e", or a
+        // Since 1.14b, main ships alpha/beta/RC letters as full releases ("1.14b"), so only an "e", or a
         // "+build" counter from the old experimental branch ("0.5.3a+27"), means the experimental channel.
         return PRE.find(v)?.groupValues?.get(1) == "e" || (PRE.containsMatchIn(v) && BUILD.containsMatchIn(v)) || v.contains("-exp")
     }

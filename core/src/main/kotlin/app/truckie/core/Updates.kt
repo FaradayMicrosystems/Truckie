@@ -20,7 +20,12 @@ object Updates {
      * (experimental) and a build counter after "+", like "0.5.3e+40". Older builds used a alpha,
      * b beta, c release candidate ("0.5.3a+39"); those are still understood so they can update.
      */
-    fun isExperimental(version: String) = PRE.containsMatchIn(version.trim()) || version.contains("-exp")
+    fun isExperimental(version: String): Boolean {
+        val v = version.trim()
+        // Since 1.13b, main ships alpha/beta/RC letters as full releases ("1.13b"), so only an "e", or a
+        // "+build" counter from the old experimental branch ("0.5.3a+27"), means the experimental channel.
+        return PRE.find(v)?.groupValues?.get(1) == "e" || (PRE.containsMatchIn(v) && BUILD.containsMatchIn(v)) || v.contains("-exp")
+    }
 
     /** The build counter after "+" ("0.5.3a+27" is 27), or null. */
     fun expBuild(version: String): Int? = BUILD.find(version.trim())?.groupValues?.get(1)?.toIntOrNull()
@@ -74,7 +79,7 @@ object Updates {
 
     /** Returns the release when it is newer than [currentVersion] and carries an APK, else null. */
     fun newerRelease(json: String, currentVersion: String): Release? =
-        latest(json)?.takeIf { compareVersions(it.tag, currentVersion) > 0 }
+        latest(json)?.takeIf { compareFull(it.tag, currentVersion) > 0 }
 
     /** The published release in a /releases/latest response, or null if it's a draft, pre-release or has no APK. */
     fun latest(json: String): Release? {

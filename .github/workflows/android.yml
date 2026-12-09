@@ -76,10 +76,9 @@ jobs:
         run: |
           BASE=$(sed -n 's/^val baseVersionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
           [ -n "$BASE" ] || { echo "::error::baseVersionName not found in app/build.gradle.kts"; exit 1; }
-          case "$BASE" in [0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::version must be X.Y.Z with an optional letter, found $BASE"; exit 1 ;; esac
-          STABLE="${BASE%[abce]}"
-          # Release notes: the CHANGELOG section for this version ("## v0.6 — ...").
-          awk -v h="## v$STABLE " 'index($0, h) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          case "$BASE" in [0-9]*.[0-9]*) ;; *) echo "::error::version must be X.Y plus an optional stage letter (1.13b), found $BASE"; exit 1 ;; esac
+          # Release notes: the CHANGELOG section for this version ("## v1.13b — ...").
+          awk -v h="## v$BASE " 'index($0, h) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           printf '\n%s\n' "$BUILD_STATUS" >> notes.md
 
           if [ "$BRANCH" = "experimental" ]; then
@@ -109,7 +108,8 @@ jobs:
             exit 0
           fi
 
-          case "$BASE" in *[abce]) echo "::error::main holds stable releases only; drop the letter before a full release (found $BASE)"; exit 1 ;; esac
+          # main publishes every merge as a full release: alpha/beta/RC letters (a, b, c) are fine, e is not.
+          case "$BASE" in *e) echo "::error::main doesn't publish experimental (e) builds; use a, b, c or no letter (found $BASE)"; exit 1 ;; esac
           TAG="v$BASE"
           cp app/build/outputs/apk/debug/app-debug.apk "truckie-$TAG.apk"
           cp app/build/outputs/bundle/play/app-play.aab "truckie-$TAG-play.aab"
@@ -149,7 +149,7 @@ jobs:
           if [ -n "$LANG_CODE" ]; then
             BASE=$(sed -n 's/^val baseVersionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
             mkdir -p whatsnew
-            awk -v h="## v${BASE%[abce]} " 'index($0, h) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md \
+            awk -v h="## v${BASE} " 'index($0, h) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md \
               | sed -e 's/\*\*//g' -e '/^[[:space:]]*$/d' | head -c 500 > "whatsnew/whatsnew-$LANG_CODE"
             echo "whatsnew=whatsnew" >> "$GITHUB_OUTPUT"
           fi

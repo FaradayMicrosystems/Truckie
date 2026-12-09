@@ -16,12 +16,11 @@ val localProps = Properties().apply {
 fun prop(name: String, default: String = "") = localProps.getProperty(name, default)
 fun quoted(name: String, default: String = "") = "\"${prop(name, default)}\""
 
-// The version this branch builds, Aurora's X.Y.Z rule: X primary releases, Y user-visible changes
-// and features, Z minor fixes and looks. Since v0.12.1 all work goes to main with no letter ("0.12.1");
-// every merge to main is a full release, so bump this in each PR. Pick the next number
-// from what the change is (Z for fixes and behind-the-scenes, Y for features users notice).
-// CI reads this line, so keep it as one plain string.
-val baseVersionName = "0.14.1"
+// The version this branch builds. Since 1.13b (Aurora, 2026-12-09) Truckie is in beta and versions are
+// two numbers plus the stage letter: X.Y + a (alpha), b (beta), c (release candidate), nothing once
+// stable. Every merge to main is a release, so bump this in each PR. CI reads this line, so keep it as
+// one plain string. (Before 1.13b it was X.Y.Z, last one 0.14.1.)
+val baseVersionName = "1.13b"
 
 // GitHub Actions' run number: always rising, across both branches.
 val ciBuild: Int? = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.takeIf { it > 11 }
@@ -45,7 +44,7 @@ android {
         // GitHub builds of experimental add their build counter ("0.5.3a+31"), and every GitHub build
         // uses it as versionCode, so each new APK installs over every older one on either channel.
         versionCode = ciBuild ?: 11
-        versionName = if (baseVersionName.last() in "abce" && ciBuild != null) "$baseVersionName+$ciBuild" else baseVersionName
+        versionName = if (baseVersionName.last() == 'e' && ciBuild != null) "$baseVersionName+$ciBuild" else baseVersionName
         buildConfigField("String", "UPDATE_REPO", "\"FaradayMicrosystems/truckie\"")
         // Never commit the token here: it comes from local.properties or the CI secret.
         buildConfigField("String", "UPDATE_TOKEN", quoted("UPDATE_TOKEN"))

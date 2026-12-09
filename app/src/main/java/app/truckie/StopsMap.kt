@@ -64,7 +64,7 @@ import java.io.File
 /** Pin colours: yellow for pickups, blue for drop-offs (Aurora, v0.13.0). */
 private const val PICKUP_YELLOW = 0xFFFFC107.toInt()
 private const val DROPOFF_BLUE = 0xFF1565C0.toInt()
-/** "You are here" truck (1.13b): solid orange truck, no pin or disc, so it never looks like a stop. */
+/** "You are here" truck (1.14b): solid orange truck, no pin or disc, so it never looks like a stop. */
 private const val HERE_ORANGE = 0xFFFF6D00.toInt()
 
 /**
@@ -265,7 +265,7 @@ private fun setUpOsmdroid(context: Context) {
 }
 
 /**
- * "You are here" (1.13b): a solid orange 2D side-view truck facing right, with a white edge so it
+ * "You are here" (1.14b): a solid orange 2D side-view truck facing right, with a white edge so it
  * stands out on any map colour. No disc and no pin shape, so it can't pass for a stop.
  */
 private fun truckIcon(context: Context): BitmapDrawable {

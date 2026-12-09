@@ -16,11 +16,11 @@ val localProps = Properties().apply {
 fun prop(name: String, default: String = "") = localProps.getProperty(name, default)
 fun quoted(name: String, default: String = "") = "\"${prop(name, default)}\""
 
-// The version this branch builds. Since 1.13b (Aurora, 2026-12-09) Truckie is in beta and versions are
+// The version this branch builds. Since 1.14b (Aurora, 2026-12-09; there was briefly a 1.13b, same build, renamed) Truckie is in beta and versions are
 // two numbers plus the stage letter: X.Y + a (alpha), b (beta), c (release candidate), nothing once
 // stable. Every merge to main is a release, so bump this in each PR. CI reads this line, so keep it as
-// one plain string. (Before 1.13b it was X.Y.Z, last one 0.14.1.)
-val baseVersionName = "1.13b"
+// one plain string. (Before 1.14b it was X.Y.Z, last one 0.14.1.)
+val baseVersionName = "1.14b"
 
 // GitHub Actions' run number: always rising, across both branches.
 val ciBuild: Int? = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.takeIf { it > 11 }

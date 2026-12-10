@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="updates" path="updates/" />
+    <!-- 1.15b: CSV of the to-do stops for the share sheet. -->
+    <cache-path name="exports" path="exports/" />
 </paths>

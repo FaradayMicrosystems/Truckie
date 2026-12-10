@@ -5,6 +5,19 @@ once stable; Y goes up with every release. Up to 0.14.1 they were X.Y.Z (X prima
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.15b — 2026-12-11
+
+- **Distance to go.** Beside "3 of 15 done" the to-do heading now shows how far there is left to
+  drive, e.g. "142 km to go": from where you are through every stop still to do, in the order on
+  screen, by road (OSRM). With no signal it shows a straight-line estimate with a "~". It updates
+  when stops are done, added or moved, and as you drive (at most every 90 s, only after 300 m+).
+  Just a label: nothing to tap.
+- **CSV export and import.** ⋮ > "Share to-do stops (CSV)" sends the run (order, type, address,
+  lat, lng) to Sheets, Drive, Gmail or any app. Fix it by hand, then ⋮ > "Import stops from CSV…",
+  or open/share the CSV to Truckie from any app. Choose Replace (the file becomes the to-do list,
+  done stops stay under Done) or Add to end. Rows without lat/lng are looked up by address; the
+  order column sorts the rows.
+
 ## v1.14b — 2026-12-09
 
 - **Beta.** Truckie is now in beta, and versions are two numbers plus the stage letter (1.14b).

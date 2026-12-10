@@ -114,6 +114,9 @@ fun TruckieScreen(
     listen: (Boolean) -> Unit,
     /** v0.12.0: turns the in-app mic off. */
     stopListening: () -> Unit = {},
+    /** 1.15b: share the to-do stops as a CSV, and pick a CSV to read back in. */
+    shareCsv: () -> Unit = {},
+    importCsv: () -> Unit = {},
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -219,6 +222,9 @@ fun TruckieScreen(
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text("Undo optimize (order added)") }, onClick = { vm.undoOptimize(); menuOpen = false })
                             HorizontalDivider()
+                            DropdownMenuItem(text = { Text("Share to-do stops (CSV)") }, onClick = { menuOpen = false; shareCsv() })
+                            DropdownMenuItem(text = { Text("Import stops from CSV…") }, onClick = { menuOpen = false; importCsv() })
+                            HorizontalDivider()
                             DropdownMenuItem(text = { Text("Android Auto: check setup") }, onClick = { vm.androidAutoStatus(); menuOpen = false })
                             DropdownMenuItem(text = { Text("Check for updates") }, onClick = { vm.checkForUpdates(); menuOpen = false })
                             DropdownMenuItem(text = { Text("Clear all stops…") }, onClick = { confirmClear = true; menuOpen = false })
@@ -271,7 +277,7 @@ fun TruckieScreen(
                 item(key = "add-row") { AddStopRow(enabled = state.busy == null, onAdd = vm::addStop, onListen = listen) }
                 val open = state.stops.open
                 item(key = "todo-header") {
-                    RunHeader(open = open.size, done = state.stops.done.size, canDrag = Features.DRAG_REORDER && open.size > 1)
+                    RunHeader(open = open.size, done = state.stops.done.size, toGo = state.distanceToGo, canDrag = Features.DRAG_REORDER && open.size > 1)
                 }
                 itemsIndexed(open, key = { _, stop -> stop.id }) { index, stop ->
                     ReorderableItem(reorderState, key = stop.id, enabled = Features.DRAG_REORDER) { isDragging ->
@@ -363,6 +369,27 @@ fun TruckieScreen(
             },
             confirmButton = { Button(onClick = vm::downloadAndInstall, enabled = !state.updateBusy) { Text("Update now") } },
             dismissButton = { TextButton(onClick = vm::dismissUpdate, enabled = !state.updateBusy) { Text("Later") } },
+        )
+    }
+    state.csvImport?.let { read ->
+        val lookUp = read.stops.count { it.location == null }
+        AlertDialog(
+            onDismissRequest = vm::cancelCsvImport,
+            title = { Text("Import ${read.stops.size} stop${if (read.stops.size == 1) "" else "s"}?") },
+            text = {
+                Text(buildString {
+                    append("Replace: the file becomes your to-do list (done stops stay under Done). Add: the file's stops go on the end.")
+                    if (lookUp > 0) append("\n\n$lookUp ha${if (lookUp == 1) "s" else "ve"} no lat/lng, so Truckie will look ${if (lookUp == 1) "it" else "them"} up by address.")
+                    if (read.skipped.isNotEmpty()) append("\n\nSkipping ${read.skipped.size} line${if (read.skipped.size == 1) "" else "s"}: ${read.skipped.take(3).joinToString("; ")}")
+                })
+            },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = { vm.importCsv(replace = false) }) { Text("Add to end") }
+                    TextButton(onClick = { vm.importCsv(replace = true) }) { Text("Replace") }
+                }
+            },
+            dismissButton = { TextButton(onClick = vm::cancelCsvImport) { Text("Cancel") } },
         )
     }
     if (confirmClear) {
@@ -612,14 +639,22 @@ private class HoldToDragConfiguration(base: ViewConfiguration) : ViewConfigurati
     override val longPressTimeoutMillis: Long = Features.DRAG_HOLD_MILLIS
 }
 
-/** "To do" heading with a progress bar: how far through the run you are. */
+/** "To do" heading with a progress bar: how far through the run you are, and how far is left to drive. */
 @Composable
-private fun RunHeader(open: Int, done: Int, canDrag: Boolean) {
+private fun RunHeader(open: Int, done: Int, toGo: String?, canDrag: Boolean) {
     val total = open + done
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("To do ($open)", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            if (total > 0) Text("$done of $total done", style = MaterialTheme.typography.labelLarge, color = DoneGreen)
+            // 1.15b: estimated driving distance left, read-only (deliberately not clickable).
+            if (open > 0 && toGo != null) Text(
+                toGo,
+                Modifier.padding(end = 12.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.Gray,
+                maxLines = 1,
+            )
+            if (total > 0) Text("$done of $total done", style = MaterialTheme.typography.labelLarge, color = DoneGreen, maxLines = 1)
         }
         if (total > 0) {
             Spacer(Modifier.height(4.dp))

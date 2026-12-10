@@ -5,6 +5,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.truckie.core.ArrivalRules
 import app.truckie.core.ArrivalState
+import app.truckie.core.CsvImport
+import app.truckie.core.DistanceToGo
+import app.truckie.core.RunCsv
+import app.truckie.core.LatLng
 import app.truckie.core.Geo
 import app.truckie.core.NavApp
 import app.truckie.core.OptimizeBy
@@ -17,7 +21,12 @@ import app.truckie.core.StopList
 import app.truckie.core.SpokenStop
 import app.truckie.core.StopType
 import app.truckie.core.VoiceStops
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -73,6 +82,10 @@ data class UiState(
     val arrivalRunning: Boolean = false,
     /** "Display over other apps" is on, so Truckie can open Maps to the next stop by itself. */
     val canOpenMaps: Boolean = false,
+    /** 1.15b: "~142 km to go" beside the done counter; null while there's nothing to show. */
+    val distanceToGo: String? = null,
+    /** 1.15b: a CSV that was opened and is waiting for "Replace to-do list" / "Add to end". */
+    val csvImport: CsvImport? = null,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -113,12 +126,112 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch {
+            // Distance to go: work it out again when the to-do stops or their order change (after a
+            // short pause, so a drag doesn't fire a request per slot), and every 90 s while driving.
+            repo.stops.map { l -> l.open.map { it.location } }.distinctUntilChanged().collectLatest { points ->
+                if (points.isEmpty()) { _state.update { it.copy(distanceToGo = null) }; return@collectLatest }
+                delay(1_500)
+                while (true) {
+                    refreshDistanceToGo(points)
+                    delay(90_000)
+                }
+            }
+        }
+        viewModelScope.launch {
             // On launch, only speak up when there is something to install. Play copies update
             // through Google Play only (Play policy bans self-updating), so they skip GitHub.
             if (BuildConfig.PLAY_BUILD) return@launch
             val r = Updater.check()
             if (r is UpdateCheck.Newer) _state.update { it.copy(update = r.release) }
         }
+    }
+
+    // --- CSV export / import (1.15b) ---
+
+    /** The to-do stops, in order, as CSV text for the share sheet. Null when there's nothing to do. */
+    fun exportCsv(): String? = _state.value.stops.open.takeIf { it.isNotEmpty() }?.let(RunCsv::export)
+
+    /** A CSV arrived (picked in ⋮, opened from another app, or shared to Truckie): ask what to do with it. */
+    fun csvOpened(text: String) {
+        val read = RunCsv.import(text)
+        if (read.stops.isEmpty()) {
+            _state.update { it.copy(note = "No stops in that file. " + read.skipped.take(3).joinToString(" ")) }
+            return
+        }
+        _state.update { it.copy(csvImport = read) }
+    }
+
+    fun cancelCsvImport() = _state.update { it.copy(csvImport = null) }
+
+    /**
+     * Replace: the to-do list becomes the file (done stops stay under Done, restorable).
+     * Otherwise the file's stops go on the end. Rows without lat/lng are looked up by address first.
+     */
+    fun importCsv(replace: Boolean) {
+        val read = _state.value.csvImport ?: return
+        _state.update { it.copy(csvImport = null) }
+        viewModelScope.launch {
+            val missing = read.stops.count { it.location == null }
+            if (missing > 0) _state.update { it.copy(busy = "Finding $missing address${if (missing == 1) "" else "es"}…") }
+            val here = places.here()
+            val notFound = mutableListOf<String>()
+            val ready = read.stops.mapNotNull { s ->
+                val at = s.location ?: runCatching { places.search(s.address, here).firstOrNull()?.location }.getOrNull()
+                if (at == null) notFound += s.address
+                at?.let { Triple(s.address, it, s.type) }
+            }
+            change { l ->
+                val base = if (replace) l.copy(stops = l.stops.filter { it.isDone }) else l
+                ready.fold(base) { acc, (address, at, type) -> acc.add(address, at, type) }
+            }
+            val note = buildString {
+                append(if (replace) "To-do list replaced with ${ready.size} stops from the file." else "Added ${ready.size} stops from the file.")
+                if (notFound.isNotEmpty()) append(" Couldn't find: ${notFound.take(3).joinToString("; ")}${if (notFound.size > 3) " and ${notFound.size - 3} more" else ""}.")
+                if (read.skipped.isNotEmpty()) append(" Skipped ${read.skipped.size} line${if (read.skipped.size == 1) "" else "s"} (${read.skipped.first()}).")
+            }
+            _state.update { it.copy(busy = null, note = note) }
+        }
+    }
+
+    fun csvFailed(why: String) = _state.update { it.copy(note = why) }
+
+    // --- Distance to go (1.15b) ---
+
+    private var lastStops: List<LatLng>? = null
+    private var lastHere: LatLng? = null
+
+    /**
+     * One OSRM route request from here through the to-do stops in order. Asked again only when a
+     * stop changed, or you've moved 300 m+ with Truckie on screen, so the free server isn't
+     * hammered. No signal: straight-line sum with a "~" (and another try in 90 s).
+     */
+    private suspend fun refreshDistanceToGo(stops: List<LatLng>) {
+        val here = places.here()
+        val shown = _state.value.distanceToGo != null
+        val stopsChanged = stops != lastStops
+        val movedFar = here != null && lastHere.let { it == null || Geo.haversineMeters(it, here) > 300 }
+        if (shown && !stopsChanged && (!movedFar || !Arrivals.phoneVisible)) return
+        val route = listOfNotNull(here) + stops
+        if (route.size < 2) {
+            // One stop and no GPS fix: nothing to measure yet.
+            _state.update { it.copy(distanceToGo = null) }
+            return
+        }
+        // Instant estimate first, so the label never sits empty while OSRM thinks.
+        if (_state.value.distanceToGo == null) {
+            _state.update { it.copy(distanceToGo = DistanceToGo.label(DistanceToGo.straightLineMeters(route), estimate = true)) }
+        }
+        val road = try {
+            DistanceToGo.parseRouteMeters(Http.get(DistanceToGo.routeUrl(route)))
+        } catch (e: CancellationException) {
+            throw e // the stops changed mid-request: the newer run takes over
+        } catch (_: Exception) {
+            null
+        }
+        val text = if (road != null) DistanceToGo.label(road, estimate = false)
+        else DistanceToGo.label(DistanceToGo.straightLineMeters(route), estimate = true)
+        if (road != null) { lastStops = stops; lastHere = here }
+        _state.update { it.copy(distanceToGo = text) }
     }
 
     private fun change(f: (StopList) -> StopList) {

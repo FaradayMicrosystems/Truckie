@@ -15,6 +15,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.core.content.FileProvider
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private const val MAX_CSV_BYTES = 1_000_000
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
@@ -50,6 +57,80 @@ class MainActivity : ComponentActivity() {
     }
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) startInApp() else popUp(voicePickups)
+    }
+
+    // --- 1.15b: CSV of the to-do stops ---
+
+    /** Writes the to-do stops to a CSV and opens Android's share sheet (Sheets, Drive, Gmail…). */
+    private fun shareCsv() {
+        val csv = vm.exportCsv() ?: return vm.csvFailed("No stops to do, so nothing to share.")
+        val dir = File(cacheDir, "exports").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() } // only ever keep the latest
+        val file = File(dir, "truckie-run-" + SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date()) + ".csv")
+        file.writeText(csv)
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/csv")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_SUBJECT, "Truckie run: ${file.nameWithoutExtension.removePrefix("truckie-run-")}")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            startActivity(Intent.createChooser(send, "Share to-do stops (CSV)"))
+        } catch (_: ActivityNotFoundException) {
+            vm.csvFailed("No app on this phone can take a CSV file.")
+        }
+    }
+
+    private val pickCsv = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::readCsv) }
+
+    private fun openCsvPicker() {
+        // Some file managers label CSVs as Excel or plain binary, so those are allowed too.
+        pickCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"))
+    }
+
+    private fun readCsv(uri: Uri) {
+        val text = runCatching {
+            contentResolver.openInputStream(uri)?.use { input ->
+                // Read in chunks (readNBytes needs Android 13); a run is a few KB, so 1 MB is plenty.
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(8192)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    require(out.size() <= MAX_CSV_BYTES) { "too big" }
+                }
+                out.toString(Charsets.UTF_8.name())
+            }
+        }.getOrNull()
+        if (text == null) vm.csvFailed("Couldn't read that file. Is it a CSV?") else vm.csvOpened(text)
+    }
+
+    /** A CSV opened with Truckie from another app ("Open with", or shared to it). */
+    private fun handleIncoming(intent: Intent?) {
+        intent ?: return
+        val uri: Uri? = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> sharedStream(intent)
+            else -> null
+        }
+        when {
+            uri != null -> readCsv(uri)
+            intent.action == Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let(vm::csvOpened)
+            else -> return
+        }
+        // Handled: don't import it again when the screen rotates.
+        setIntent(Intent(this, MainActivity::class.java))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun sharedStream(intent: Intent): Uri? =
+        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        else intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncoming(intent)
     }
 
     private fun listen(pickups: Boolean) {
@@ -94,6 +175,7 @@ class MainActivity : ComponentActivity() {
         val wanted = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
         askPermissions.launch(wanted.toTypedArray())
+        if (savedInstanceState == null) handleIncoming(intent)
         setContent {
             val state by vm.state.collectAsState()
             TruckieTheme {
@@ -110,6 +192,8 @@ class MainActivity : ComponentActivity() {
                     },
                     listen = ::listen,
                     stopListening = ::stopListening,
+                    shareCsv = ::shareCsv,
+                    importCsv = ::openCsvPicker,
                 )
             }
         }

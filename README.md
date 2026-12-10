@@ -26,6 +26,12 @@ around Waze's stop limit.
   next stop for 1 minute (the stop timer, 1:00 to 3:00 in ⋮) and Truckie does what the green button does, then opens navigation to
   the next stop after 5 seconds. See [Auto-complete on arrival](#auto-complete-on-arrival).
 - **Tap a stop** to navigate there, copy its address, switch pickup/delivery, or remove it.
+- **Distance to go** (1.15b): beside "3 of 15 done", e.g. "142 km to go": by road from where you
+  are through every stop still to do, in list order. "~" means a straight-line estimate (no signal).
+  Read-only.
+- **CSV** (1.15b): ⋮ > **Share to-do stops (CSV)** (order, type, address, lat, lng) to Sheets,
+  Drive, email. Edit it, then ⋮ > **Import stops from CSV…** or open/share it to Truckie:
+  **Replace** the to-do list or **Add to end**. Blank lat/lng = looked up by address.
 - **Map** (title bar, v0.13.0): every stop to do on an OpenStreetMap map, pickups yellow, drop-offs blue, zoomed to fit.
 - **Menu (⋮):** Google Maps or Waze, **Auto-complete on arrival** (with arrival zone and
   **Open Maps by itself**), **Undo optimize** (back to the order added), check for updates, clear all stops.

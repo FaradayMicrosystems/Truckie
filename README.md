@@ -26,7 +26,7 @@ around Waze's stop limit.
   next stop for 1 minute (the stop timer, 1:00 to 3:00 in ⋮) and Truckie does what the green button does, then opens navigation to
   the next stop after 5 seconds. See [Auto-complete on arrival](#auto-complete-on-arrival).
 - **Tap a stop** to navigate there, copy its address, switch pickup/delivery, or remove it.
-- **Distance to go** (1.15b): beside "3 of 15 done", e.g. "142 km to go": by road from where you
+- **Distance to go** (1.15.1b): leads the to-do heading, e.g. "142 km to do (12)": by road from where you
   are through every stop still to do, in list order. "~" means a straight-line estimate (no signal).
   Read-only.
 - **CSV** (1.15b): ⋮ > **Share to-do stops (CSV)** (order, type, address, lat, lng) to Sheets,
@@ -152,7 +152,7 @@ and `./gradlew :core:test` for the unit tests.
 
 **Version numbers (since 1.14b, 2026-12-09): X.Y plus a stage letter.** Truckie is in beta, so
 versions are two numbers and **b**: `1.14b`, then `1.15b`, and so on. X = primary releases only;
-Y goes up with every release (there is no third number any more). The letter is the stage:
+Y goes up with every release; a small fix to a release may add a third number instead (1.15.1b, Aurora 2026-12-11), which sorts between 1.15b and 1.16b. The letter is the stage:
 a alpha, b beta, c release candidate, no letter once stable. Up to 0.14.1 versions were X.Y.Z;
 older installs update to 1.14b normally.
 

@@ -82,7 +82,7 @@ data class UiState(
     val arrivalRunning: Boolean = false,
     /** "Display over other apps" is on, so Truckie can open Maps to the next stop by itself. */
     val canOpenMaps: Boolean = false,
-    /** 1.15b: "~142 km to go" beside the done counter; null while there's nothing to show. */
+    /** "142 km" (or "~142 km" offline) shown as "142 km to do (12)"; null while there's nothing to show. */
     val distanceToGo: String? = null,
     /** 1.15b: a CSV that was opened and is waiting for "Replace to-do list" / "Add to end". */
     val csvImport: CsvImport? = null,

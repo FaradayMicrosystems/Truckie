@@ -28,9 +28,16 @@ class DistanceToGoTest {
     }
 
     @Test fun labels() {
-        assertEquals("142 km to go", DistanceToGo.label(142_400.0, estimate = false))
-        assertEquals("~1,204 km to go", DistanceToGo.label(1_204_000.0, estimate = true))
-        assertEquals("8.4 km to go", DistanceToGo.label(8_420.0, estimate = false))
+        assertEquals("142 km", DistanceToGo.label(142_400.0, estimate = false))
+        assertEquals("~1,204 km", DistanceToGo.label(1_204_000.0, estimate = true))
+        assertEquals("8.4 km", DistanceToGo.label(8_420.0, estimate = false))
         assertTrue(DistanceToGo.label(300.0, estimate = true).startsWith("~0.3"))
+    }
+
+    @Test fun headingPutsTheDistanceInFrontOfToDo() {
+        assertEquals("142 km to do (12)", DistanceToGo.heading("142 km", 12))
+        assertEquals("~8.4 km to do (1)", DistanceToGo.heading("~8.4 km", 1))
+        assertEquals("To do (12)", DistanceToGo.heading(null, 12))
+        assertEquals("To do (0)", DistanceToGo.heading("3 km", 0))
     }
 }

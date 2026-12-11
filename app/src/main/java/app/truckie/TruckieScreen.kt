@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.truckie.core.ArrivalRules
 import app.truckie.core.ArrivalState
+import app.truckie.core.DistanceToGo
 import app.truckie.core.NavApp
 import app.truckie.core.OptimizeBy
 import app.truckie.core.Stop
@@ -645,14 +646,14 @@ private fun RunHeader(open: Int, done: Int, toGo: String?, canDrag: Boolean) {
     val total = open + done
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("To do ($open)", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            // 1.15b: estimated driving distance left, read-only (deliberately not clickable).
-            if (open > 0 && toGo != null) Text(
-                toGo,
-                Modifier.padding(end = 12.dp),
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.Gray,
+            // 1.15.1b: estimated driving distance left leads the heading: "142 km to do (12)". Read-only.
+            Text(
+                DistanceToGo.heading(toGo, open),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             if (total > 0) Text("$done of $total done", style = MaterialTheme.typography.labelLarge, color = DoneGreen, maxLines = 1)
         }

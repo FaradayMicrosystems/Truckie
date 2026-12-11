@@ -20,7 +20,7 @@ fun quoted(name: String, default: String = "") = "\"${prop(name, default)}\""
 // two numbers plus the stage letter: X.Y + a (alpha), b (beta), c (release candidate), nothing once
 // stable. Every merge to main is a release, so bump this in each PR. CI reads this line, so keep it as
 // one plain string. (Before 1.14b it was X.Y.Z, last one 0.14.1.)
-val baseVersionName = "1.15b"
+val baseVersionName = "1.15.1b"
 
 // GitHub Actions' run number: always rising, across both branches.
 val ciBuild: Int? = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.takeIf { it > 11 }

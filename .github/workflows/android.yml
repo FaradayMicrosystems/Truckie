@@ -76,7 +76,7 @@ jobs:
         run: |
           BASE=$(sed -n 's/^val baseVersionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
           [ -n "$BASE" ] || { echo "::error::baseVersionName not found in app/build.gradle.kts"; exit 1; }
-          case "$BASE" in [0-9]*.[0-9]*) ;; *) echo "::error::version must be X.Y plus an optional stage letter (1.13b), found $BASE"; exit 1 ;; esac
+          case "$BASE" in [0-9]*.[0-9]*) ;; *) echo "::error::version must be X.Y or X.Y.Z plus an optional stage letter (1.15b, 1.15.1b), found $BASE"; exit 1 ;; esac
           # Release notes: the CHANGELOG section for this version ("## v1.13b — ...").
           awk -v h="## v$BASE " 'index($0, h) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           printf '\n%s\n' "$BUILD_STATUS" >> notes.md

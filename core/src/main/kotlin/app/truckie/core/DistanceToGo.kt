@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 import java.util.Locale
 
 /**
- * "~142 km to go" beside the done counter (1.15b): how far it is to drive from where you are
+ * "142 km to do (12)" as the to-do heading (1.15b beside the done counter, 1.15.1b in front of "to do"): how far it is to drive from where you are
  * through every stop still to do, in the order on screen. Read-only, never tappable.
  */
 object DistanceToGo {
@@ -27,7 +27,7 @@ object DistanceToGo {
         points.zipWithNext { a, b -> Geo.haversineMeters(a, b) * 1.3 }.sum()
 
     /**
-     * The label text. Road distance reads "142 km to go"; a straight-line estimate gets a "~".
+     * The distance text, e.g. "142 km"; a straight-line estimate gets a "~".
      * Under 10 km shows one decimal so the last few stops still count down.
      */
     fun label(meters: Double, estimate: Boolean): String {
@@ -36,8 +36,15 @@ object DistanceToGo {
             km < 10 -> String.format(Locale.US, "%.1f", km)
             else -> String.format(Locale.US, "%,d", Math.round(km))
         }
-        return (if (estimate) "~" else "") + "$num km to go"
+        return (if (estimate) "~" else "") + "$num km"
     }
+
+    /**
+     * 1.15.1b: the to-do heading itself carries the distance, so it reads "142 km to do (12)".
+     * Without a distance yet (no stops measured, or no GPS and one stop) it stays "To do (12)".
+     */
+    fun heading(distance: String?, open: Int): String =
+        if (distance != null && open > 0) "$distance to do ($open)" else "To do ($open)"
 
     @Serializable private data class Leg(val distance: Double = 0.0)
     @Serializable private data class Route(val code: String = "", val routes: List<Leg> = emptyList())

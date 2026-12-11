@@ -1,9 +1,15 @@
 # Changelog
 
 Since 1.14b (beta) versions are X.Y plus a stage letter: a alpha, b beta, c release candidate, none
-once stable; Y goes up with every release. Up to 0.14.1 they were X.Y.Z (X primary releases, Y
+once stable; Y goes up with every release, and a small fix may add a third number (1.15.1b). Up to 0.14.1 they were X.Y.Z (X primary releases, Y
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
+
+## v1.15.1b — 2026-12-11
+
+- **Distance leads the heading.** The to-do heading now reads "142 km to do (12)" instead of a
+  separate "142 km to go" beside the done counter. "~" still marks the straight-line guess with no
+  signal; with no distance yet it stays "To do (12)".
 
 ## v1.15b — 2026-12-11
 

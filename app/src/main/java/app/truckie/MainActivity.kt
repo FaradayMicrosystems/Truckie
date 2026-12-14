@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
     // Once location is allowed, auto-complete (if turned on) can start watching.
     private val askPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         ArrivalService.startIfWanted(this)
+        TripLogService.resumeIfOn(this)
     }
 
     // v0.9.0: say several stops in one go. The phone's own voice typing (Google's on most phones)
@@ -176,6 +177,8 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
         askPermissions.launch(wanted.toTypedArray())
         if (savedInstanceState == null) handleIncoming(intent)
+        // 1.16: opening Truckie always starts on Start/Continue / End shift, so the shift gets logged.
+        if (savedInstanceState == null) vm.showShiftPrompt()
         setContent {
             val state by vm.state.collectAsState()
             TruckieTheme {

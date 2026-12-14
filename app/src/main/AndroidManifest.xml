@@ -103,6 +103,15 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
+        <!-- 1.16: the shift's GPS driving log (day summary), Start/Continue to End shift. -->
+        <service
+            android:name=".TripLogService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+        <receiver
+            android:name=".EndShiftReceiver"
+            android:exported="false" />
+
         <!-- Undo / Turn off buttons on the arrival notifications. -->
         <receiver
             android:name=".ArrivalActionReceiver"

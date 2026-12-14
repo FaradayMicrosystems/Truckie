@@ -33,6 +33,8 @@ class TruckieCarAppService : CarAppService() {
                     CarLink.carContext = carContext
                     // Truckie is on the car screen now, so Android lets auto-complete start watching.
                     ArrivalService.startIfWanted(carContext)
+                    // 1.16: keep the shift's driving log going if a shift is on.
+                    app.truckie.TripLogService.resumeIfOn(carContext)
                 }
                 override fun onDestroy(owner: LifecycleOwner) {
                     Arrivals.carConnected = false

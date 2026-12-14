@@ -65,6 +65,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("openMapsAsked", false)
         set(v) = sp.edit().putBoolean("openMapsAsked", v).apply()
 
+    /** 1.16: a shift is on (GPS driving log running) from Start/Continue until End shift. */
+    var shiftOn: Boolean
+        get() = sp.getBoolean("shiftOn", false)
+        set(v) = sp.edit().putBoolean("shiftOn", v).apply()
+
     companion object {
         /** v0.13.0: the app starts with a 1:00 stop timer (the core rules keep 2:00 for their tests). */
         const val DEFAULT_STOP_TIMER_SECONDS = 60

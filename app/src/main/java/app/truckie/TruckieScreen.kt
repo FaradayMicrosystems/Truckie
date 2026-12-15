@@ -22,6 +22,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
@@ -105,6 +111,12 @@ fun TruckieTheme(content: @Composable () -> Unit) {
     )
 }
 
+/** 1.17: the tabs, in swipe order. */
+private val TABS = listOf("Run", "Work history")
+// A long strip of pages that repeats the tabs, starting in the middle: swiping either way never runs out.
+private const val TAB_LOOP_PAGES = 10_000
+private const val TAB_LOOP_START = TAB_LOOP_PAGES / 2
+
 @Composable
 fun TruckieScreen(
     state: UiState,
@@ -118,6 +130,8 @@ fun TruckieScreen(
     /** 1.15b: share the to-do stops as a CSV, and pick a CSV to read back in. */
     shareCsv: () -> Unit = {},
     importCsv: () -> Unit = {},
+    /** 1.17: Start/Continue on the shift pop-up (also opens the mic for adding stops). */
+    startContinue: () -> Unit = vm::startContinue,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -243,7 +257,27 @@ fun TruckieScreen(
             )
         },
     ) { pad ->
-      Box(Modifier.padding(pad).fillMaxSize()) {
+      // 1.17: tabs. Swipe left or right for the next one; it loops round, so there's no dead end.
+      val pager = rememberPagerState(initialPage = TAB_LOOP_START) { TAB_LOOP_PAGES }
+      val scope = rememberCoroutineScope()
+      Column(Modifier.padding(pad).fillMaxSize()) {
+        TabRow(selectedTabIndex = pager.currentPage % TABS.size, containerColor = Navy, contentColor = Color.White) {
+            TABS.forEachIndexed { i, label ->
+                Tab(
+                    selected = pager.currentPage % TABS.size == i,
+                    onClick = {
+                        // The nearest page showing that tab, so a tap never spins the long way round.
+                        val now = pager.currentPage
+                        val target = now - now % TABS.size + i
+                        scope.launch { pager.animateScrollToPage(target) }
+                    },
+                    text = { Text(label, fontWeight = FontWeight.SemiBold) },
+                )
+            }
+        }
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { it }, beyondViewportPageCount = 0) { page ->
+          if (page % TABS.size == 1) WorkHistoryTab()
+          else Box(Modifier.fillMaxSize()) {
             // v0.7.0: the whole screen is one scrolling list (next-stop card, add row and every stop),
             // so it works at any window size, including split screen.
             val haptics = LocalHapticFeedback.current
@@ -324,10 +358,12 @@ fun TruckieScreen(
                 }
             }
         if (state.arrivalRunning) GpsBadge(state.arrival, Modifier.align(Alignment.BottomStart).padding(12.dp))
+          }
+        }
       }
     }
 
-    if (showMap) StopsMapDialog(state.stops.open, onClose = { showMap = false })
+    if (showMap) StopsMapDialog(state.stops.open, onClose = { showMap = false }, navigate = { showMap = false; navigate(it) })
     if (showSplitGuide) SplitScreenGuide(onClose = { showSplitGuide = false })
     if (askOpenMaps) {
         AlertDialog(
@@ -345,7 +381,10 @@ fun TruckieScreen(
         )
     }
     // 1.16: drawn after the other launch pop-ups so it sits on top.
-    if (state.shiftPrompt) ShiftPrompt(state.shiftOn, onStartContinue = vm::startContinue, onEndShift = vm::endShift, onSummary = vm::openSummary)
+    if (state.shiftPrompt) ShiftPrompt(
+        state.shiftOn, onStartContinue = startContinue, onEndShift = vm::endShift, onSummary = vm::openSummary,
+        onDismiss = vm::startContinue,
+    )
     if (state.showSummary) DaySummaryDialog(onClose = vm::closeSummary)
     if (state.askNavigateNext) state.stops.next?.let { next ->
         NavigateNextDialog(next, state.navApp, onYes = { vm.dismissNavigateNext(); navigate(next) }, onNo = vm::dismissNavigateNext)
@@ -516,7 +555,7 @@ private fun ListeningCard(partial: String, onStop: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text("🎤 Listening… take your time", fontWeight = FontWeight.Bold)
                 Text(
-                    partial.ifBlank { "Say \"pick up …\" or \"delivery …\" before each address. Say \"done\" to finish." },
+                    partial.ifBlank { "Say \"pick up …\" or \"delivery …\" before each address. Say \"done\" or \"stop\" to finish." },
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 3,
                 )

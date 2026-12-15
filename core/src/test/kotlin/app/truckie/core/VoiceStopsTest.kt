@@ -64,6 +64,24 @@ class VoiceStopsTest {
         assertEquals(false, more.finished)
     }
 
+    @Test fun stopEndsTheSessionLikeDone() {
+        assertEquals(VoiceStops.Heard(emptyList(), true), VoiceStops.hear("Stop."))
+        assertEquals(VoiceStops.Heard(emptyList(), true), VoiceStops.hear("STOP"))
+        val last = VoiceStops.hear("12 Smith St Newtown stop")
+        assertEquals(listOf("12 Smith St Newtown"), last.stops.map { it.text })
+        assertEquals(true, last.finished)
+        val comma = VoiceStops.hear("12 Smith St Newtown next 4 King St, stop.")
+        assertEquals(listOf("12 Smith St Newtown", "4 King St"), comma.stops.map { it.text })
+        assertEquals(true, comma.finished)
+    }
+
+    @Test fun stopInNamesAndSeparatorsKeepsListening() {
+        for (s in listOf("12 Smith St next stop", "4 Depot Rd Truck Stop", "Erskine Park bus stop", "2 Stop Street", "12 Smith St new stop")) {
+            assertEquals(false, VoiceStops.hear(s).finished, s)
+        }
+        assertEquals(listOf("12 Smith St"), VoiceStops.hear("12 Smith St next stop").stops.map { it.text })
+    }
+
     private fun tagged(s: String) = VoiceStops.split(s).map { it.type to it.text }
 
     @Test fun pickupAndDeliveryWordsSplitAndTag() {

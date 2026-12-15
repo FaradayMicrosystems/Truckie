@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import app.truckie.core.DayLog
 import app.truckie.core.Stop
 import app.truckie.core.TripStep
+import app.truckie.core.WorkShift
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -109,6 +110,23 @@ class TripLogDb private constructor(context: Context) : SQLiteOpenHelper(context
             ))
         }
     }
+
+    /** 1.17: every shift row ever logged, for the Work history tab. Read-only. */
+    fun allShifts(): List<WorkShift> = readableDatabase.rawQuery(
+        "SELECT id, date, start, end, metres FROM shifts ORDER BY start", null
+    ).use { c ->
+        buildList {
+            while (c.moveToNext()) add(WorkShift(
+                id = c.getLong(0), date = c.getString(1), start = c.getLong(2),
+                end = if (c.isNull(3)) null else c.getLong(3), metres = c.getDouble(4),
+            ))
+        }
+    }
+
+    /** 1.17: stops ticked off per date (an Undo or put-back takes its tick away again). */
+    fun doneByDate(): Map<String, Int> = readableDatabase.rawQuery(
+        "SELECT date, COUNT(*) FROM done GROUP BY date", null
+    ).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) } }
 
     @Synchronized
     fun stopDone(stop: Stop, at: Long, date: String) {

@@ -28,7 +28,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +39,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,13 +73,25 @@ private const val HERE_ORANGE = 0xFFFF6D00.toInt()
 
 /**
  * v0.13.0: Map view. Every stop still to do on an OpenStreetMap map (free, no API key), numbered in
- * driving order, and zoomed so they all fit. Tap a pin for its address. Pinch and drag work as usual.
+ * driving order, and zoomed so they all fit. Pinch and drag work as usual.
+ * 1.17: tap a pin and its address is copied straight away, with a pop-up to Navigate or copy it again.
  */
 @Composable
-fun StopsMapDialog(stops: List<Stop>, onClose: () -> Unit) {
+fun StopsMapDialog(stops: List<Stop>, onClose: () -> Unit, navigate: (Stop) -> Unit = {}) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             val here = rememberHere()
+            val context = LocalContext.current
+            var picked by remember { mutableStateOf<Pair<Int, Stop>?>(null) }
+            picked?.let { (number, stop) ->
+                AlertDialog(
+                    onDismissRequest = { picked = null },
+                    title = { Text("$number. ${if (stop.type == StopType.PICKUP) "Pickup" else "Drop-off"}") },
+                    text = { Text("${stop.address}\n\nAddress copied.") },
+                    confirmButton = { Button(onClick = { picked = null; navigate(stop) }) { Text("Navigate") } },
+                    dismissButton = { TextButton(onClick = { copyToClipboard(context, stop.address) }) { Text("Copy address") } },
+                )
+            }
             Column(Modifier.fillMaxSize()) {
                 // v0.14.0: a round ✕ in the upper left, then the title; the legend gets its own line so
                 // nothing is squashed or pushed off screen in a narrow split-screen half.
@@ -104,7 +120,10 @@ fun StopsMapDialog(stops: List<Stop>, onClose: () -> Unit) {
                     if (stops.isEmpty() && here == null) {
                         Text("No stops to show yet.", Modifier.align(Alignment.Center))
                     } else {
-                        OsmMap(stops, here)
+                        OsmMap(stops, here, onPin = { number, stop ->
+                            copyToClipboard(context, stop.address)
+                            picked = number to stop
+                        })
                     }
                 }
                 // OpenStreetMap's licence asks for this credit on screen.
@@ -178,8 +197,9 @@ private fun Legend(colour: Color, label: String) {
 }
 
 @Composable
-private fun OsmMap(stops: List<Stop>, here: GeoPoint?) {
+private fun OsmMap(stops: List<Stop>, here: GeoPoint?, onPin: (Int, Stop) -> Unit) {
     val context = LocalContext.current
+    val pinTapped by rememberUpdatedState(onPin)
     val map = remember {
         setUpOsmdroid(context)
         MapView(context).apply {
@@ -219,6 +239,8 @@ private fun OsmMap(stops: List<Stop>, here: GeoPoint?) {
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                         icon = pinIcon(context, i + 1, if (pickup) PICKUP_YELLOW else DROPOFF_BLUE, pickup)
                         title = "${i + 1}. ${if (pickup) "PICKUP · " else ""}${stop.address}"
+                        // 1.17: our own pop-up instead of osmdroid's bubble.
+                        setOnMarkerClickListener { _, _ -> pinTapped(i + 1, stop); true }
                     }
                 }
             }
@@ -327,4 +349,11 @@ private fun pinIcon(context: Context, number: Int, colour: Int, darkText: Boolea
     }
     c.drawText("$number", r, r - (text.descent() + text.ascent()) / 2, text)
     return BitmapDrawable(context.resources, bmp)
+}
+
+/** 1.17: copies [address] and says so (the map's own copy of TruckieScreen's helper). */
+private fun copyToClipboard(context: Context, address: String) {
+    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
+    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Stop address", address))
+    android.widget.Toast.makeText(context, "Address copied", android.widget.Toast.LENGTH_SHORT).show()
 }

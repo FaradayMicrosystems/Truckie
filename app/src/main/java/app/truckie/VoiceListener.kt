@@ -16,7 +16,7 @@ import android.speech.SpeechRecognizer
  * The pop-up gave up after a second or two of quiet and closed, which ended the whole voice session.
  * Here a quiet spell, a "didn't catch that" or a timeout just opens the mic again, so it keeps
  * listening until the driver says "done" / "stop", taps Stop, leaves Truckie, or says nothing at
- * all for [IDLE_LIMIT_MS]. Each pause is also allowed to be much longer before a stop counts as
+ * all for [IDLE_LIMIT_MS] (1.17: 30 s; 20 s, and no note, when Start/Continue opened the mic). Each pause is also allowed to be much longer before a stop counts as
  * finished (some phones ignore the silence hints; the restart covers those).
  *
  * Needs the microphone permission; MainActivity falls back to the old pop-up without it.
@@ -35,16 +35,35 @@ class VoiceListener(
     private var running = false
     private var lastSpeechAt = 0L
     private var hardErrors = 0
+    private var idleLimitMs = IDLE_LIMIT_MS
+    private var quietEnd = false
+    // 1.17: checks the quiet time every second, so the mic goes off on time even mid-listen.
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if (!running) return
+            if (SystemClock.elapsedRealtime() - lastSpeechAt > idleLimitMs) idleOut() else main.postDelayed(this, 1_000L)
+        }
+    }
 
     val isRunning get() = running
 
-    fun start() {
+    /**
+     * [idleLimitMs]: no words for this long turns the mic off. [quiet]: end without a note
+     * (the auto-started mic after Start/Continue).
+     */
+    fun start(idleLimitMs: Long = IDLE_LIMIT_MS, quiet: Boolean = false) {
         if (running) return
         running = true
         hardErrors = 0
+        this.idleLimitMs = idleLimitMs
+        quietEnd = quiet
         lastSpeechAt = SystemClock.elapsedRealtime()
+        main.postDelayed(watchdog, 1_000L)
         listenOnce()
     }
+
+    private fun idleOut() =
+        stop(if (quietEnd) null else "🎤 Mic off: nothing heard for ${idleLimitMs / 1000} seconds. Tap 🎤 to start again.")
 
     /** Driver tapped Stop, or Truckie went to the background. */
     fun stop(why: String? = null) {
@@ -59,8 +78,8 @@ class VoiceListener(
 
     private fun listenOnce() {
         if (!running) return
-        if (SystemClock.elapsedRealtime() - lastSpeechAt > IDLE_LIMIT_MS) {
-            stop("🎤 Mic off: nothing heard for ${IDLE_LIMIT_MS / 60_000} minutes. Tap 🎤 to start again.")
+        if (SystemClock.elapsedRealtime() - lastSpeechAt > idleLimitMs) {
+            idleOut()
             return
         }
         val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(context).also {
@@ -135,8 +154,10 @@ class VoiceListener(
     companion object {
         /** Quiet this long ends one stop (the phone may cap it lower). */
         const val SILENCE_MS = 6_000L
-        /** No words at all for this long turns the mic off. */
-        const val IDLE_LIMIT_MS = 5 * 60_000L
+        /** No words at all for this long turns the mic off (1.17: was 5 minutes). */
+        const val IDLE_LIMIT_MS = 30_000L
+        /** 1.17: the mic Start/Continue opens by itself closes quietly after this much quiet. */
+        const val AUTO_IDLE_LIMIT_MS = 20_000L
 
         fun available(context: Context) = SpeechRecognizer.isRecognitionAvailable(context)
     }

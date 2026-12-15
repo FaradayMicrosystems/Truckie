@@ -475,6 +475,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val started = ArrivalService.startIfWanted(ctx)
         val note = when {
             !ArrivalService.hasLocationPermission(ctx) -> "Auto-complete needs precise location. Allow it for Truckie in Android settings."
+            !started && !prefs.shiftOn -> "Auto-complete is on. It starts watching when you tap Start/Continue."
             !started && _state.value.stops.next == null -> "Auto-complete is on. It starts watching when you have a stop to do."
             !started -> "Auto-complete is on, but couldn't start. Close and reopen Truckie."
             else -> "Auto-complete is on: stop within ${prefs.arrivalRadiusM} m of the next stop for ${ArrivalRules.mmss(prefs.arrivalDwellSeconds)} and it's ticked off."

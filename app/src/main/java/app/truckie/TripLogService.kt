@@ -60,7 +60,9 @@ class TripLogService : Service(), LocationListener {
             val now = System.currentTimeMillis()
             val db = TripLogDb.get(context)
             Thread { db.startShift(now, TripTracker().dateOf(now)) }.start()
-            return runCatching { ContextCompat.startForegroundService(context, Intent(context, TripLogService::class.java)) }.isSuccess
+            val ok = runCatching { ContextCompat.startForegroundService(context, Intent(context, TripLogService::class.java)) }.isSuccess
+            ArrivalService.startIfWanted(context)
+            return ok
         }
 
         /** Restarts logging if a shift is on (e.g. Android Auto connected after the phone was restarted). */
@@ -74,6 +76,8 @@ class TripLogService : Service(), LocationListener {
             val db = TripLogDb.get(context)
             val now = System.currentTimeMillis()
             Thread { db.endShift(now) }.start()
+            // End of the day: auto-complete's GPS watcher stops too, so Truckie uses no GPS until Start/Continue.
+            ArrivalService.stop(context)
             context.stopService(Intent(context, TripLogService::class.java))
         }
     }

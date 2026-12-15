@@ -70,6 +70,11 @@ fun ShiftPrompt(shiftOn: Boolean, onStartContinue: () -> Unit, onEndShift: () ->
                     colors = ButtonDefaults.buttonColors(containerColor = EndRed),
                     modifier = Modifier.fillMaxWidth().height(72.dp),
                 ) { Text("End shift", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+                Text(
+                    "Remember to do your logbook before and after your shift.",
+                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
                 TextButton(onClick = onSummary, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Day summary") }
             }
         },

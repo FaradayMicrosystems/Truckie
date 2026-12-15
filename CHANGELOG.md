@@ -23,6 +23,9 @@ features, Z fixes and looks). Every change ships straight from `main`. Sections 
   - GPS jitter is filtered out: readings worse than ±30 m are dropped, a parked phone wandering a few
     metres adds nothing (25 m minimum move), glitch jumps over 250 km/h are ignored, and gaps over 3
     minutes count no time.
+  - Under the two buttons: "Remember to do your logbook before and after your shift."
+  - **End shift = end of the day:** all GPS stops, auto-complete's watcher included, so Truckie uses
+    no battery until the next Start/Continue. Auto-complete only runs during a shift.
   - Every reading is saved as it comes in. Days split at midnight. A forgotten End shift ends itself
     after 3 hours parked, to save the battery.
 

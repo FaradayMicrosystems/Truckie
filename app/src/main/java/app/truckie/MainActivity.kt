@@ -57,8 +57,14 @@ class MainActivity : ComponentActivity() {
         )
     }
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) startInApp() else popUp(voicePickups)
+        when {
+            ok -> startInApp(auto = autoMic)
+            autoMic -> Unit // the driver said no to the mic: don't throw a pop-up at them on Start/Continue
+            else -> popUp(voicePickups)
+        }
     }
+    /** 1.17: this mic was opened by Start/Continue, not by a tap on 🎤. */
+    private var autoMic = false
 
     // --- 1.15b: CSV of the to-do stops ---
 
@@ -136,6 +142,7 @@ class MainActivity : ComponentActivity() {
 
     private fun listen(pickups: Boolean) {
         voicePickups = pickups
+        autoMic = false
         when {
             vm.state.value.voiceCheckList || !VoiceListener.available(this) -> popUp(pickups)
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> startInApp()
@@ -143,9 +150,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startInApp() {
+    private fun startInApp(auto: Boolean = false) {
+        if (inApp.isRunning) return
         vm.voiceListening(true)
-        inApp.start()
+        if (auto) inApp.start(VoiceListener.AUTO_IDLE_LIMIT_MS, quiet = true) else inApp.start()
+    }
+
+    /**
+     * 1.17: Start/Continue on the shift pop-up opens the mic straight away, so stops can be said
+     * without a tap. It closes quietly after 20 s of nothing. Only the in-app mic: with the
+     * check list turned on, or no speech service, the driver taps 🎤 as before.
+     */
+    private fun autoListen() {
+        if (vm.state.value.voiceCheckList || !VoiceListener.available(this) || inApp.isRunning) return
+        voicePickups = false
+        autoMic = true
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startInApp(auto = true)
+        else askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     private fun stopListening() = inApp.stop()
@@ -153,7 +174,7 @@ class MainActivity : ComponentActivity() {
     private fun popUp(pickups: Boolean) {
         voicePickups = pickups
         val prompt = if (vm.state.value.voiceCheckList) "Say your stops, with \"next\" between them"
-            else "Say a stop (or a few, with \"next\"). Say \"done\" to finish"
+            else "Say a stop (or a few, with \"next\"). Say \"done\" or \"stop\" to finish"
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
@@ -194,6 +215,7 @@ class MainActivity : ComponentActivity() {
                         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
                     },
                     listen = ::listen,
+                    startContinue = { vm.startContinue(); autoListen() },
                     stopListening = ::stopListening,
                     shareCsv = ::shareCsv,
                     importCsv = ::openCsvPicker,

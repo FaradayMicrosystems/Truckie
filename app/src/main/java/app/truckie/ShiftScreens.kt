@@ -36,6 +36,13 @@ import androidx.compose.ui.window.DialogProperties
 import app.truckie.core.DayLog
 import app.truckie.core.TripText
 import app.truckie.core.TripTracker
+import app.truckie.core.WorkDay
+import app.truckie.core.WorkHistory
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -49,9 +56,13 @@ private val EndRed = Color(0xFFC62828)
  * so logging the shift is hard to forget. Two big buttons, nothing else to decide.
  */
 @Composable
-fun ShiftPrompt(shiftOn: Boolean, onStartContinue: () -> Unit, onEndShift: () -> Unit, onSummary: () -> Unit) {
+fun ShiftPrompt(
+    shiftOn: Boolean, onStartContinue: () -> Unit, onEndShift: () -> Unit, onSummary: () -> Unit,
+    /** Back button: carries on like Start/Continue, but doesn't open the mic. */
+    onDismiss: () -> Unit = onStartContinue,
+) {
     AlertDialog(
-        onDismissRequest = onStartContinue,
+        onDismissRequest = onDismiss,
         properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(if (shiftOn) "Shift on" else "Ready to roll?", fontWeight = FontWeight.Bold) },
         text = {
@@ -165,6 +176,67 @@ fun DaySummaryDialog(onClose: () -> Unit) {
             }) { Text("Share") }
         },
     )
+}
+
+/**
+ * 1.17: the Work history tab. One total per date (km from GPS, and stops ticked off), newest first;
+ * tap a date for its shift rows. Every shift saved stays its own row: nothing here merges or rewrites them.
+ */
+@Composable
+fun WorkHistoryTab() {
+    val context = LocalContext.current
+    val db = remember { TripLogDb.get(context) }
+    val today = remember { TripTracker().dateOf(System.currentTimeMillis()) }
+    var days by remember { mutableStateOf<List<WorkDay>?>(null) }
+    val open = remember { mutableStateMapOf<String, Boolean>() }
+    val changed by TripLogDb.changed.collectAsState()
+    LaunchedEffect(changed) {
+        days = withContext(Dispatchers.IO) { WorkHistory.byDate(db.allShifts(), db.doneByDate()) }
+    }
+    val list = days
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item(key = "head") {
+            Column(Modifier.padding(16.dp, 12.dp)) {
+                Text("Work history", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    when {
+                        list == null -> "Loading…"
+                        list.isEmpty() -> "Nothing yet. Each time a shift ends (End shift, or by itself after 3 h parked) it's added here."
+                        else -> "${list.size} day${if (list.size == 1) "" else "s"} · ${TripText.km(list.sumOf { it.metres })} in all. Tap a day for its shifts."
+                    },
+                    style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
+                )
+            }
+            HorizontalDivider()
+        }
+        list?.forEach { d ->
+            val expanded = open[d.date] == true
+            item(key = d.date) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { open[d.date] = !expanded }.padding(16.dp, 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text((if (expanded) "▾ " else "▸ ") + title(d.date, today), fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                        Text(
+                            "${d.shifts.size} shift${if (d.shifts.size == 1) "" else "s"} · ${d.stopsDone} stop${if (d.stopsDone == 1) "" else "s"} done",
+                            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                        )
+                    }
+                    Text(TripText.km(d.metres), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Navy)
+                }
+            }
+            if (expanded) d.shifts.forEach { s ->
+                item(key = "shift-${s.id}") {
+                    Row(Modifier.fillMaxWidth().padding(start = 40.dp, end = 16.dp, top = 2.dp, bottom = 8.dp)) {
+                        Text("${clock(s.start)} to ${s.end?.let { clock(it) } ?: "now (on)"}", Modifier.weight(1f))
+                        Text(TripText.km(s.metres), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            item(key = "line-${d.date}") { HorizontalDivider() }
+        }
+    }
 }
 
 @Composable

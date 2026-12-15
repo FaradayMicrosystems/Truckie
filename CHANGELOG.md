@@ -5,6 +5,22 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.17 — 2026-12-16
+
+- **"Stop" ends voice entry**, same as "done". Say it on its own, or at the end ("12 Smith St, stop").
+  "Next stop", "new stop" and names like "Truck Stop" or "Bus Stop" still don't end it.
+- **Start/Continue opens the mic.** Tapping Start/Continue on the shift pop-up starts listening for stops
+  straight away, no 🎤 tap needed. If you say nothing for 20 seconds it quietly turns off. (Not with
+  "Voice: check list before adding" on; tap 🎤 then, as before.)
+- **Mic turns off after 30 seconds of quiet**, every time, 🎤 taps included (was 5 minutes).
+- **Tabs: Run and Work history.** Swipe left or right to change tab; it loops round. Or tap the tab.
+- **Work history.** Every shift that ends (End shift, or by itself after 3 hours parked) is a row with
+  its date and the km driven, from GPS. Each date shows one total and the stops done that day (removed
+  stops never count); tap it to see that day's shifts. Rows are never merged or rewritten, so two
+  shifts on one day stay two rows under one total.
+- **Tap a map pin to copy its address.** It's copied straight away ("Address copied"), and a pop-up
+  offers Navigate or Copy address.
+
 ## v1.16 — 2026-12-15
 
 - **Out of beta.** Truckie is stable now, so versions drop the letter: 1.16. Installs on any 1.x

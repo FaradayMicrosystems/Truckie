@@ -40,8 +40,20 @@ object VoiceStops {
     private val TRAILING_FINISH = Regex("""(?i)[\s,.]*\b(?:that[’']?s\s+it|that[’']?s\s+all|all\s+done|i[’']?m\s+done|done|finish(?:ed)?)[\s.!]*$""")
     private val ONLY_FINISH = Regex("""(?i)^\W*(?:stop|end|cancel|done|finish(?:ed)?|that[’']?s\s+it|that[’']?s\s+all|all\s+done|i[’']?m\s+done)\W*$""")
 
+    // 1.17: "…12 Smith St, stop" ends it too, like "done". Not when "stop" is part of a name or a
+    // separator: "Truck Stop", "Bus Stop", "next stop", "new stop" (then there's more to come).
+    private val TRAILING_STOP = Regex("""(?i)(?:^|[\s,.]+)\bstop[\s.!]*$""")
+    private val STOP_NAMES = setOf("next", "new", "truck", "bus", "tram", "train", "rest", "pit", "one", "last", "first", "full", "whistle", "non")
+
+    private fun endsWithStop(t: String): Boolean {
+        val m = TRAILING_STOP.find(t) ?: return false
+        val before = t.substring(0, m.range.first).trimEnd().substringAfterLast(' ').trim(',', '.', '-').lowercase()
+        return before !in STOP_NAMES
+    }
+
     fun hear(transcript: String): Heard {
         if (ONLY_FINISH.matches(transcript)) return Heard(emptyList(), finished = true)
+        if (endsWithStop(transcript)) return Heard(split(TRAILING_STOP.replace(transcript, "")), finished = true)
         val finished = TRAILING_FINISH.containsMatchIn(transcript)
         val rest = if (finished) TRAILING_FINISH.replace(transcript, "") else transcript
         return Heard(split(rest), finished)

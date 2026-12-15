@@ -312,7 +312,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch { voiceQueue.withLock { autoAdd(stop, session) } }
         }
         if (spoken.isEmpty() && !heard.finished) {
-            _state.update { it.copy(note = "Didn't catch an address in \"${transcript.trim()}\". Say it again, or \"done\" to finish.") }
+            _state.update { it.copy(note = "Didn't catch an address in \"${transcript.trim()}\". Say it again, or \"done\" / \"stop\" to finish.") }
         }
         if (heard.finished) voiceFinished()
         return !heard.finished
@@ -353,7 +353,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 voiceCheckList = on,
-                note = if (on) "Voice: Truckie shows a check list before adding." else "Voice: each stop you say is added straight away; say \"done\" to finish.",
+                note = if (on) "Voice: Truckie shows a check list before adding." else "Voice: each stop you say is added straight away; say \"done\" or \"stop\" to finish.",
             )
         }
     }

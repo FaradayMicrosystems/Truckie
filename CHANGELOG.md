@@ -5,6 +5,30 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.16 — 2026-12-15
+
+- **Out of beta.** Truckie is stable now, so versions drop the letter: 1.16. Installs on any 1.x
+  beta update to it as normal.
+- **Shifts and the day summary.** Truckie now logs your driving from GPS: km driven, driving time,
+  time stopped (between your first and last drive), stops of 2 min+, stops ticked off, first and last
+  move, average and top speed. It lives in its own database, apart from the stop list, so deleting or
+  clearing stops never touches it.
+  - A pop-up with two big buttons, **Start/Continue** and **End shift**, shows when you open Truckie,
+    when the last stop is done and when you clear the stops. Start/Continue starts (or keeps) logging
+    in the background, with a notification showing today's km. Closing Truckie keeps it logging.
+  - **End shift** closes that shift's row and shows the day summary. It never deletes or overwrites:
+    an accidental End shift just gives you two shifts that add up.
+  - ⋮ > **Day summary**: ◀ ▶ through every day logged, each shift's times and km, the last 7 days'
+    total, and Share as text.
+  - GPS jitter is filtered out: readings worse than ±30 m are dropped, a parked phone wandering a few
+    metres adds nothing (25 m minimum move), glitch jumps over 250 km/h are ignored, and gaps over 3
+    minutes count no time.
+  - Under the two buttons: "Remember to do your logbook before and after your shift."
+  - **End shift = end of the day:** all GPS stops, auto-complete's watcher included, so Truckie uses
+    no battery until the next Start/Continue. Auto-complete only runs during a shift.
+  - Every reading is saved as it comes in. Days split at midnight. A forgotten End shift ends itself
+    after 3 hours parked, to save the battery.
+
 ## v1.15.1b — 2026-12-11
 
 - **Distance leads the heading.** The to-do heading now reads "142 km to do (12)" instead of a

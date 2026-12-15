@@ -92,10 +92,10 @@ import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-private val Navy = Color(0xFF1F4E79)
+internal val Navy = Color(0xFF1F4E79)
 private val Amber = Color(0xFFF2A900)
 private val NavBlue = Color(0xFF1565C0)
-private val DoneGreen = Color(0xFF2E7D32)
+internal val DoneGreen = Color(0xFF2E7D32)
 
 @Composable
 fun TruckieTheme(content: @Composable () -> Unit) {
@@ -221,6 +221,13 @@ fun TruckieScreen(
                                 )
                             }
                             HorizontalDivider()
+                            // 1.16: shift log and day summary.
+                            DropdownMenuItem(text = { Text("Day summary") }, onClick = { menuOpen = false; vm.openSummary() })
+                            DropdownMenuItem(
+                                text = { Text(if (state.shiftOn) "End shift" else "Start/Continue shift") },
+                                onClick = { menuOpen = false; if (state.shiftOn) vm.endShift() else vm.startContinue() },
+                            )
+                            HorizontalDivider()
                             DropdownMenuItem(text = { Text("Undo optimize (order added)") }, onClick = { vm.undoOptimize(); menuOpen = false })
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text("Share to-do stops (CSV)") }, onClick = { menuOpen = false; shareCsv() })
@@ -337,6 +344,9 @@ fun TruckieScreen(
             dismissButton = { TextButton(onClick = { askOpenMaps = false; prefs.openMapsAsked = true }) { Text("Not now") } },
         )
     }
+    // 1.16: drawn after the other launch pop-ups so it sits on top.
+    if (state.shiftPrompt) ShiftPrompt(state.shiftOn, onStartContinue = vm::startContinue, onEndShift = vm::endShift, onSummary = vm::openSummary)
+    if (state.showSummary) DaySummaryDialog(onClose = vm::closeSummary)
     if (state.askNavigateNext) state.stops.next?.let { next ->
         NavigateNextDialog(next, state.navApp, onYes = { vm.dismissNavigateNext(); navigate(next) }, onNo = vm::dismissNavigateNext)
     }

@@ -78,7 +78,9 @@ class ArrivalService : Service(), LocationListener {
          * Call while Truckie is on screen (phone or car): Android blocks starting it from the background.
          */
         fun startIfWanted(context: Context): Boolean {
-            if (!Prefs(context).autoComplete || !hasLocationPermission(context)) return false
+            // 1.16: no GPS at all outside a shift (End shift = end of the day, no battery use).
+            val prefs = Prefs(context)
+            if (!prefs.autoComplete || !prefs.shiftOn || !hasLocationPermission(context)) return false
             if (StopRepository.init(context).stops.value.next == null) return false
             return runCatching {
                 ContextCompat.startForegroundService(context, Intent(context, ArrivalService::class.java))

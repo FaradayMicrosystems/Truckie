@@ -33,10 +33,14 @@ class ChannelTest {
         assertTrue(Updates.compareFull("v1.13", "1.13c") > 0)
         assertTrue(Updates.compareFull("v1.14b", "1.13b") > 0)
         assertEquals(0, Updates.compareFull("v1.13b", "1.13b"))
-        // 1.15.1b: small fixes get a third number, between 1.15b and 1.16b.
+        // 1.15.1b: small fixes get a third number, between 1.15b and 1.16.
         assertTrue(Updates.compareFull("v1.15.1b", "1.15b") > 0)
-        assertTrue(Updates.compareFull("v1.16b", "1.15.1b") > 0)
+        assertTrue(Updates.compareFull("v1.16", "1.15.1b") > 0)
         assertFalse(Updates.isExperimental("v1.15.1b"))
+        // 1.16: out of beta, no letter, still newer than every 1.15 beta.
+        assertTrue(Updates.compareFull("v1.16", "1.15.1b") > 0)
+        assertTrue(Updates.compareFull("v1.16", "1.16b") > 0)
+        assertFalse(Updates.isExperimental("v1.16"))
         val latest = """{"tag_name":"v1.13b","name":"Truckie v1.13b","body":"n","draft":false,"prerelease":false,
             "assets":[{"name":"truckie-v1.13b.apk","url":"u","browser_download_url":"b"}]}"""
         assertEquals("v1.13b", Updates.newerRelease(latest, "0.14.1")?.tag)

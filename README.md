@@ -150,8 +150,8 @@ and `./gradlew :core:test` for the unit tests.
 
 ## Releases
 
-**Version numbers (since 1.14b, 2026-12-09): X.Y plus a stage letter.** Truckie is in beta, so
-versions are two numbers and **b**: `1.14b`, then `1.15b`, and so on. X = primary releases only;
+**Version numbers: X.Y, no letter since 1.16 (2026-12-15, out of beta).** From 1.14b to 1.15.1b
+Truckie was in beta and versions carried **b** (`1.14b`, `1.15b`); 1.16 is the first stable one. X = primary releases only;
 Y goes up with every release; a small fix to a release may add a third number instead (1.15.1b, Aurora 2026-12-11), which sorts between 1.15b and 1.16b. The letter is the stage:
 a alpha, b beta, c release candidate, no letter once stable. Up to 0.14.1 versions were X.Y.Z;
 older installs update to 1.14b normally.

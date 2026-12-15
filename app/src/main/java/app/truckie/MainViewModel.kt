@@ -86,6 +86,12 @@ data class UiState(
     val distanceToGo: String? = null,
     /** 1.15b: a CSV that was opened and is waiting for "Replace to-do list" / "Add to end". */
     val csvImport: CsvImport? = null,
+    /** 1.16: the Start/Continue / End shift pop-up (on opening Truckie, after the last stop, after clearing). */
+    val shiftPrompt: Boolean = false,
+    /** 1.16: a shift is on, so the GPS driving log is running. */
+    val shiftOn: Boolean = false,
+    /** 1.16: the day summary screen is open. */
+    val showSummary: Boolean = false,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -98,7 +104,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             stops = repo.stops.value, navApp = prefs.navApp, optimizeBy = prefs.optimizeBy,
             autoComplete = prefs.autoComplete, arrivalRadiusM = prefs.arrivalRadiusM, arrivalDwellSeconds = prefs.arrivalDwellSeconds,
             canOpenMaps = ArrivalService.canOpenNavigationFromBackground(app),
-            voiceCheckList = prefs.voiceCheckList,
+            voiceCheckList = prefs.voiceCheckList, shiftOn = prefs.shiftOn,
         )
     )
     val state: StateFlow<UiState> = _state
@@ -106,6 +112,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Changes made from the Android Auto screen show up here.
         viewModelScope.launch { repo.stops.collect { l -> _state.update { it.copy(stops = l) } } }
+        // 1.16: last stop done, or the list cleared: ask Start/Continue or End shift.
+        viewModelScope.launch {
+            var hadNext = repo.stops.value.next != null
+            repo.stops.collect { l ->
+                val hasNext = l.next != null
+                if (hadNext && !hasNext) _state.update { it.copy(shiftPrompt = true) }
+                hadNext = hasNext
+            }
+        }
+        viewModelScope.launch { TripLogService.running.collect { _state.update { it.copy(shiftOn = prefs.shiftOn) } } }
         viewModelScope.launch { Arrivals.status.collect { a -> _state.update { it.copy(arrival = a) } } }
         viewModelScope.launch { Arrivals.running.collect { r -> _state.update { it.copy(arrivalRunning = r) } } }
         // Auto-completed while the phone screen is up: same as the green button, so show the 5-second countdown here.
@@ -398,6 +414,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(askNavigateNext = it.stops.next != null, note = if (it.stops.next == null) "All stops done. Good on ya!" else null) }
     }
 
+    // --- 1.16: shifts and the day summary ---
+
+    fun showShiftPrompt() = _state.update { it.copy(shiftPrompt = true) }
+
+    /** Start/Continue: starts (or keeps) logging and goes back to the stops. */
+    fun startContinue() {
+        val ok = TripLogService.start(getApplication<Application>())
+        _state.update {
+            it.copy(
+                shiftPrompt = false, shiftOn = prefs.shiftOn,
+                note = if (ok) it.note else "Truckie needs location to log your shift. Allow it for Truckie in Android settings, then tap Start/Continue in ⋮.",
+            )
+        }
+    }
+
+    /** End shift: closes the shift's row (nothing is deleted), stops logging, shows the day summary. */
+    fun endShift() {
+        TripLogService.endShift(getApplication<Application>())
+        _state.update { it.copy(shiftPrompt = false, shiftOn = false, showSummary = true) }
+    }
+
+    fun openSummary() = _state.update { it.copy(showSummary = true) }
+    fun closeSummary() = _state.update { it.copy(showSummary = false) }
+
     fun dismissNavigateNext() = _state.update { it.copy(askNavigateNext = false) }
 
     fun restore(id: Long) = change { it.restore(id) }
@@ -435,6 +475,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val started = ArrivalService.startIfWanted(ctx)
         val note = when {
             !ArrivalService.hasLocationPermission(ctx) -> "Auto-complete needs precise location. Allow it for Truckie in Android settings."
+            !started && !prefs.shiftOn -> "Auto-complete is on. It starts watching when you tap Start/Continue."
             !started && _state.value.stops.next == null -> "Auto-complete is on. It starts watching when you have a stop to do."
             !started -> "Auto-complete is on, but couldn't start. Close and reopen Truckie."
             else -> "Auto-complete is on: stop within ${prefs.arrivalRadiusM} m of the next stop for ${ArrivalRules.mmss(prefs.arrivalDwellSeconds)} and it's ticked off."

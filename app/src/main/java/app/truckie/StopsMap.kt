@@ -16,6 +16,14 @@ import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,12 +86,12 @@ private const val HERE_ORANGE = 0xFFFF6D00.toInt()
  */
 @Composable
 fun StopsMapPanel(stops: List<Stop>, onClose: () -> Unit, navigate: (Stop) -> Unit = {}, modifier: Modifier = Modifier) {
-    // 1.17.2: a panel docked in the screen (under the tabs, above the list), no longer a layer over
-    // the whole app. The title bar, tabs and list stay usable, the ✕ always sits in plain sight, and
-    // the map can never draw over anything else (clipped to its own box). Back closes it too.
+    // 1.17.3: fills Truckie's whole window in place of the title bar and tabs. Its own navy top bar
+    // (✕, title, legend) sits below the status bar and the map is clipped under it, so the ✕ is
+    // never covered. Back closes it too.
     BackHandler(onBack = onClose)
     Box(modifier.clipToBounds()) {
-        Surface(Modifier.fillMaxSize(), tonalElevation = 2.dp) {
+        Surface(Modifier.fillMaxSize()) {
             val here = rememberHere()
             val context = LocalContext.current
             var picked by remember { mutableStateOf<Pair<Int, Stop>?>(null) }
@@ -97,6 +105,12 @@ fun StopsMapPanel(stops: List<Stop>, onClose: () -> Unit, navigate: (Stop) -> Un
                 )
             }
             Column(Modifier.fillMaxSize()) {
+              // Map top bar, styled like Truckie's own. The navy runs up under the status bar.
+              Column(
+                  Modifier.fillMaxWidth().background(Navy)
+                      .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+              ) {
+                CompositionLocalProvider(LocalContentColor provides Color.White) {
                 // v0.14.0: a round ✕ in the upper left, then the title; the legend gets its own line so
                 // nothing is squashed or pushed off screen in a narrow split-screen half.
                 Row(
@@ -107,7 +121,7 @@ fun StopsMapPanel(stops: List<Stop>, onClose: () -> Unit, navigate: (Stop) -> Un
                     CloseX(onClose)
                     Text(
                         "Map · ${stops.size} to go", Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -120,6 +134,8 @@ fun StopsMapPanel(stops: List<Stop>, onClose: () -> Unit, navigate: (Stop) -> Un
                     Legend(Color(DROPOFF_BLUE), "Drop-off")
                     Legend(Color(HERE_ORANGE), "You")
                 }
+                }
+              }
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     if (stops.isEmpty() && here == null) {
                         Text("No stops to show yet.", Modifier.align(Alignment.Center))
@@ -131,7 +147,7 @@ fun StopsMapPanel(stops: List<Stop>, onClose: () -> Unit, navigate: (Stop) -> Un
                     }
                 }
                 // OpenStreetMap's licence asks for this credit on screen.
-                Text("© OpenStreetMap contributors", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                Text("© OpenStreetMap contributors", Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             }
         }
     }
@@ -148,10 +164,10 @@ private fun CloseX(onClose: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+            Modifier.size(40.dp).background(Color.White, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text("✕", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("✕", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Navy)
         }
     }
 }
@@ -194,7 +210,7 @@ private fun rememberHere(): GeoPoint? {
 @Composable
 private fun Legend(colour: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(12.dp).background(colour, CircleShape))
+        Box(Modifier.size(12.dp).background(colour, CircleShape).border(1.dp, Color.White, CircleShape))
         Spacer(Modifier.width(4.dp))
         Text(label, style = MaterialTheme.typography.labelMedium)
     }

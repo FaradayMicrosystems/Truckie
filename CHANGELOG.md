@@ -5,6 +5,14 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.17.1 — 2026-12-16
+
+- **Map works in split screen.** The map now opens inside Truckie's own half instead of a separate
+  pop-up window, which Android sized for the whole screen. It fills exactly Truckie's half, and when
+  you drag the divider or fold/unfold the phone it resizes and re-fits your stops (until you pan or
+  zoom it yourself). The ✕ and Back still close it.
+- Resizing Truckie in split screen no longer restarts the app screen, so the map and list keep their place.
+
 ## v1.17 — 2026-12-16
 
 - **"Stop" ends voice entry**, same as "done". Say it on its own, or at the end ("12 Smith St, stop").

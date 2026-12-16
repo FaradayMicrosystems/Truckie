@@ -1,6 +1,7 @@
 package app.truckie
 
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -267,3 +269,29 @@ private fun title(date: String, today: String): String {
 
 private fun clock(millis: Long): String =
     java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(millis))
+
+/** 1.18: small lower-left readout while a shift is on: today's km, drive time and stop time. */
+@Composable
+fun ShiftStatsBadge(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val db = remember { TripLogDb.get(context) }
+    val changed by TripLogDb.changed.collectAsState()
+    var day by remember { mutableStateOf<DayLog?>(null) }
+    LaunchedEffect(changed) {
+        day = withContext(Dispatchers.IO) { db.day(TripTracker().dateOf(System.currentTimeMillis())) }
+    }
+    val d = day ?: return
+    Column(
+        modifier.background(Color(0xCC1B1B1B), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        StatLine(TripText.km(d.metres))
+        StatLine("Drive ${hm(d.drivingMs)}")
+        StatLine("Stop ${hm(d.stoppedMs)}")
+    }
+}
+
+@Composable
+private fun StatLine(text: String) = Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp)
+
+/** "3:12" (hours:minutes). */
+private fun hm(ms: Long): String { val m = ms / 60_000; return "%d:%02d".format(m / 60, m % 60) }

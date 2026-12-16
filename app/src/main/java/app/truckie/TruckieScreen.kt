@@ -373,7 +373,11 @@ fun TruckieScreen(
                     if (showDone) items(done, key = { "done-${it.id}" }) { stop -> DoneStopRow(stop, onRestore = { vm.restore(stop.id) }) }
                 }
             }
-        if (state.arrivalRunning) GpsBadge(state.arrival, Modifier.align(Alignment.BottomStart).padding(12.dp))
+        // 1.18: today's km, drive time and stop time from the shift log, under the GPS badge.
+        if (state.arrivalRunning || state.shiftOn) Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+            if (state.arrivalRunning) GpsBadge(state.arrival)
+            if (state.shiftOn) ShiftStatsBadge(Modifier.padding(top = 6.dp))
+        }
           }
         }
       }

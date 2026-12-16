@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 1.18: after a restart mid-shift, offer to keep logging. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- "Open Maps by itself": lets Truckie open navigation to the next stop while Maps is in front. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Lets "Update now" open Android's installer for the downloaded APK. -->
@@ -112,6 +114,15 @@
         <receiver
             android:name=".EndShiftReceiver"
             android:exported="false" />
+        <!-- 1.18: after an update or a restart mid-shift, offers one tap to keep logging. -->
+        <receiver
+            android:name=".ShiftResumeReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Undo / Turn off buttons on the arrival notifications. -->
         <receiver

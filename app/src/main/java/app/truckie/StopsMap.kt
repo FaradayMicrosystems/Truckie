@@ -16,9 +16,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +44,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -79,14 +77,13 @@ private const val HERE_ORANGE = 0xFFFF6D00.toInt()
  * 1.17: tap a pin and its address is copied straight away, with a pop-up to Navigate or copy it again.
  */
 @Composable
-fun StopsMapDialog(stops: List<Stop>, onClose: () -> Unit, navigate: (Stop) -> Unit = {}) {
-    // 1.17.1: drawn inside Truckie's own window instead of a separate dialog window. In split screen
-    // a dialog window was sized against the whole display, not Truckie's half, so the map spilled out
-    // of its half or went blank when the divider moved or the phone folded. Now it always fills exactly
-    // Truckie's half and follows it when it changes size. Back closes it, as before.
+fun StopsMapPanel(stops: List<Stop>, onClose: () -> Unit, navigate: (Stop) -> Unit = {}, modifier: Modifier = Modifier) {
+    // 1.17.2: a panel docked in the screen (under the tabs, above the list), no longer a layer over
+    // the whole app. The title bar, tabs and list stay usable, the ✕ always sits in plain sight, and
+    // the map can never draw over anything else (clipped to its own box). Back closes it too.
     BackHandler(onBack = onClose)
-    Box(Modifier.fillMaxSize()) {
-        Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    Box(modifier.clipToBounds()) {
+        Surface(Modifier.fillMaxSize(), tonalElevation = 2.dp) {
             val here = rememberHere()
             val context = LocalContext.current
             var picked by remember { mutableStateOf<Pair<Int, Stop>?>(null) }
@@ -123,7 +120,7 @@ fun StopsMapDialog(stops: List<Stop>, onClose: () -> Unit, navigate: (Stop) -> U
                     Legend(Color(DROPOFF_BLUE), "Drop-off")
                     Legend(Color(HERE_ORANGE), "You")
                 }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     if (stops.isEmpty() && here == null) {
                         Text("No stops to show yet.", Modifier.align(Alignment.Center))
                     } else {
@@ -249,7 +246,7 @@ private fun OsmMap(stops: List<Stop>, here: GeoPoint?, onPin: (Int, Stop) -> Uni
     }
     AndroidView(
         factory = { map },
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().clipToBounds(),
         update = { view ->
             if (fitted[0] != stops) {
                 view.overlays.removeAll { it is Marker }

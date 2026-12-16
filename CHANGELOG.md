@@ -5,6 +5,13 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.17.2 — 2026-12-16
+
+- **Map is a panel, not a cover.** Tapping Map opens it in the top half of Truckie's screen, under the
+  tabs, with your list still there below it. The title bar stays put, so "Hide map" (where Map was) and
+  the ✕ on the map are always in plain sight. Back closes it too.
+- The map can no longer draw over the rest of the screen (it was spilling over the ✕ and the header).
+
 ## v1.17.1 — 2026-12-16
 
 - **Map works in split screen.** The map now opens inside Truckie's own half instead of a separate

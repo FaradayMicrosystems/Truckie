@@ -110,6 +110,8 @@ class TripLogService : Service(), LocationListener {
             stopSelf()
             return START_NOT_STICKY
         }
+        // The "tap to keep logging" pop-up after an update has done its job.
+        NotificationManagerCompat.from(this).cancel(ShiftResumeReceiver.NOTE)
         if (!running.value) {
             try {
                 lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, INTERVAL_MS, 0f, this, Looper.getMainLooper())

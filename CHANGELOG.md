@@ -5,6 +5,12 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.17.4 — 2026-12-16
+
+- **Title bar always comes back.** Closing the map, or a list too short to scroll, now always brings
+  back Truckie's title bar with Map, Optimize and ⋮. It could stay slid away before, taking those
+  buttons with it.
+
 ## v1.17.3 — 2026-12-16
 
 - **Map takes the whole app again, with its own top bar.** Tap Map and it fills Truckie's window (its

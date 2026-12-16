@@ -164,8 +164,9 @@ fun TruckieScreen(
                 ),
                 actions = {
                     // v0.13.0: every stop on a map, pickups yellow, drop-offs blue.
-                    TextButton(onClick = { showMap = true }) {
-                        Text("Map", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    // 1.17.2: toggles the map panel docked above the list.
+                    TextButton(onClick = { showMap = !showMap }) {
+                        Text(if (showMap) "Hide map" else "Map", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                     if (Features.OPTIMIZE) {
                         // Wider, two lines: shows which mode Optimize will use before you tap.
@@ -275,7 +276,17 @@ fun TruckieScreen(
                 )
             }
         }
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { it }, beyondViewportPageCount = 0) { page ->
+        // 1.17.2: the map is a panel in the screen, top half, with the list still usable below it.
+        if (showMap) {
+            StopsMapPanel(
+                state.stops.open,
+                onClose = { showMap = false },
+                navigate = { showMap = false; navigate(it) },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+            HorizontalDivider(thickness = 2.dp, color = Navy)
+        }
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().weight(1f), key = { it }, beyondViewportPageCount = 0) { page ->
           if (page % TABS.size == 1) WorkHistoryTab()
           else Box(Modifier.fillMaxSize()) {
             // v0.7.0: the whole screen is one scrolling list (next-stop card, add row and every stop),
@@ -363,7 +374,6 @@ fun TruckieScreen(
       }
     }
 
-    if (showMap) StopsMapDialog(state.stops.open, onClose = { showMap = false }, navigate = { showMap = false; navigate(it) })
     if (showSplitGuide) SplitScreenGuide(onClose = { showSplitGuide = false })
     if (askOpenMaps) {
         AlertDialog(

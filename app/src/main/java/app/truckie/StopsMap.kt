@@ -14,7 +14,11 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,8 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.truckie.core.Stop
 import app.truckie.core.StopType
 import org.osmdroid.config.Configuration
@@ -78,8 +80,13 @@ private const val HERE_ORANGE = 0xFFFF6D00.toInt()
  */
 @Composable
 fun StopsMapDialog(stops: List<Stop>, onClose: () -> Unit, navigate: (Stop) -> Unit = {}) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize()) {
+    // 1.17.1: drawn inside Truckie's own window instead of a separate dialog window. In split screen
+    // a dialog window was sized against the whole display, not Truckie's half, so the map spilled out
+    // of its half or went blank when the divider moved or the phone folded. Now it always fills exactly
+    // Truckie's half and follows it when it changes size. Back closes it, as before.
+    BackHandler(onBack = onClose)
+    Box(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val here = rememberHere()
             val context = LocalContext.current
             var picked by remember { mutableStateOf<Pair<Int, Stop>?>(null) }
@@ -222,9 +229,23 @@ private fun OsmMap(stops: List<Stop>, here: GeoPoint?, onPin: (Int, Stop) -> Uni
     // What the map was last zoomed for. It re-fits when the stops change or the first GPS fix turns up,
     // but not on every position update, so it never yanks the view away while you're panning.
     val fitted = remember { arrayOfNulls<Any>(2) }
+    // 1.17.1: when Truckie's half changes size (divider dragged, phone folded or unfolded), re-fit
+    // so the stops stay on screen. Only until you pan or zoom yourself; then it leaves the view alone.
+    val touched = remember { booleanArrayOf(false) }
     DisposableEffect(map) {
         map.onResume()
-        onDispose { map.onPause(); map.onDetach() }
+        val resized = android.view.View.OnLayoutChangeListener { v, l, t, r, b, ol, ot, or, ob ->
+            val changed = (r - l) != (or - ol) || (b - t) != (ob - ot)
+            if (changed && !touched[0] && (ol != 0 || or != 0)) {
+                val pts = (fitted[0] as? List<*>)?.filterIsInstance<Stop>()
+                    ?.map { GeoPoint(it.location.lat, it.location.lng) }.orEmpty() +
+                    listOfNotNull(fitted[1] as? GeoPoint)
+                v.post { fitAll(map, pts) }
+            }
+        }
+        map.addOnLayoutChangeListener(resized)
+        map.setOnTouchListener { _, _ -> touched[0] = true; false }
+        onDispose { map.removeOnLayoutChangeListener(resized); map.setOnTouchListener(null); map.onPause(); map.onDetach() }
     }
     AndroidView(
         factory = { map },

@@ -151,6 +151,15 @@ fun TruckieScreen(
     val barScroll = TopAppBarDefaults.enterAlwaysScrollBehavior(
         canScroll = { listState.canScrollForward || listState.canScrollBackward },
     )
+    // 1.17.4: the title bar (Map, Optimize, ⋮) must never stay hidden. Bring it back whenever the map
+    // closes, and whenever the list is too short to scroll (then there's no scroll-up to reveal it).
+    val listScrolls = listState.canScrollForward || listState.canScrollBackward
+    LaunchedEffect(showMap, listScrolls) {
+        if (!showMap || !listScrolls) {
+            barScroll.state.heightOffset = 0f
+            barScroll.state.contentOffset = 0f
+        }
+    }
 
     // 1.17.3: the map takes over Truckie's whole window (its half in split screen). Its own slim
     // top bar, with the ✕, stands in for the title bar and tabs, so the way out is always on show.

@@ -12,6 +12,8 @@ features, Z fixes and looks). Every change ships straight from `main`. Sections 
   "Shift log paused: tap to keep logging" notification pops up straight away: one tap and it carries
   on, no need to open Truckie. Opening Truckie mid-shift also restarts the log every time. Saved
   days and shifts were never lost in updates (the log database hasn't changed since 1.16).
+- **Shift readout on screen.** While a shift is on, a small box in the lower left (under the GPS
+  badge) shows today's km, drive time and stop time, e.g. "84.2 km / Drive 3:12 / Stop 1:05".
 
 ## v1.17.4 — 2026-12-16
 

@@ -5,6 +5,13 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.17.3 — 2026-12-16
+
+- **Map takes the whole app again, with its own top bar.** Tap Map and it fills Truckie's window (its
+  half in split screen). Truckie's title bar and tabs are swapped for a navy map bar with a white ✕,
+  the title and the legend. The bar sits below the phone's status bar and the map can't draw over it,
+  so the ✕ is always in plain sight. Back closes it too. (Replaces 1.17.2's half-screen panel.)
+
 ## v1.17.2 — 2026-12-16
 
 - **Map is a panel, not a cover.** Tapping Map opens it in the top half of Truckie's screen, under the

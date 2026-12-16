@@ -11,7 +11,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * 1.17.5: installing an update (or restarting the phone) kills the shift's GPS log. Android won't let
+ * 1.18: installing an update (or restarting the phone) kills the shift's GPS log. Android won't let
  * Truckie restart a location service by itself from the background, so if a shift was on, this pops up
  * "Tap to keep logging": one tap restarts it (a notification tap is allowed to), no need to open Truckie.
  */

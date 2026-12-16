@@ -270,7 +270,7 @@ private fun title(date: String, today: String): String {
 private fun clock(millis: Long): String =
     java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(millis))
 
-/** 1.17.5: small lower-left readout while a shift is on: today's km, drive time and stop time. */
+/** 1.18: small lower-left readout while a shift is on: today's km, drive time and stop time. */
 @Composable
 fun ShiftStatsBadge(modifier: Modifier = Modifier) {
     val context = LocalContext.current

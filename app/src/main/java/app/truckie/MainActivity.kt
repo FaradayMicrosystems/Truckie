@@ -230,7 +230,7 @@ class MainActivity : ComponentActivity() {
         Arrivals.inMultiWindow = isInMultiWindowMode
         vm.refreshArrivalSettings()
         ArrivalService.startIfWanted(this)
-        // 1.17.5: opening Truckie mid-shift always gets the log going again (after an update, restart or crash).
+        // 1.18: opening Truckie mid-shift always gets the log going again (after an update, restart or crash).
         TripLogService.resumeIfOn(this)
     }
 

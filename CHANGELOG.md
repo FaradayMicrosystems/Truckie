@@ -5,7 +5,7 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
-## v1.17.5 — 2026-12-16
+## v1.18 — 2026-12-16
 
 - **Shift log survives updates and restarts.** Installing an update or restarting the phone stops
   Android's GPS logging, and Android won't let Truckie restart it alone. Now, if a shift was on, a

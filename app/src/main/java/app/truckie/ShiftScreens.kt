@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import app.truckie.core.DayLog
+import app.truckie.core.Eta
 import app.truckie.core.TripText
 import app.truckie.core.TripTracker
 import app.truckie.core.WorkDay
@@ -46,6 +48,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -270,9 +273,9 @@ private fun title(date: String, today: String): String {
 private fun clock(millis: Long): String =
     java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(millis))
 
-/** 1.18: small lower-left readout while a shift is on: today's km, drive time and stop time. */
+/** Today's shift log, kept fresh as the GPS logger writes to it. */
 @Composable
-fun ShiftStatsBadge(modifier: Modifier = Modifier) {
+private fun rememberTodayLog(): DayLog? {
     val context = LocalContext.current
     val db = remember { TripLogDb.get(context) }
     val changed by TripLogDb.changed.collectAsState()
@@ -280,15 +283,55 @@ fun ShiftStatsBadge(modifier: Modifier = Modifier) {
     LaunchedEffect(changed) {
         day = withContext(Dispatchers.IO) { db.day(TripTracker().dateOf(System.currentTimeMillis())) }
     }
-    val d = day ?: return
+    return day
+}
+
+/**
+ * 1.19: "Done ~3:45 pm", when the run should be finished: driving time left plus time at each stop
+ * still to do (today's average once 2 are done, else 5 min). Ticks every 30 s. Null with nothing to do
+ * or nothing measured yet.
+ */
+@Composable
+private fun rememberFinishText(day: DayLog?, openStops: Int, driveMsToGo: Long?): String? {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
+    if (openStops <= 0 || driveMsToGo == null) return null
+    val perStop = Eta.perStopMs(day?.stoppedMs ?: 0, day?.stopsDone ?: 0)
+    return "Done ~" + clock(Eta.finishAt(now, driveMsToGo, openStops, perStop))
+}
+
+/** 1.18: small lower-left readout while a shift is on: today's km, drive time and stop time; 1.19 adds the finish time. */
+@Composable
+fun ShiftStatsBadge(openStops: Int, driveMsToGo: Long?, modifier: Modifier = Modifier) {
+    val d = rememberTodayLog()
+    val finish = rememberFinishText(d, openStops, driveMsToGo)
+    if (d == null) return
     Column(
         modifier.background(Color(0xCC1B1B1B), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         StatLine(TripText.km(d.metres))
         StatLine("Drive ${hm(d.drivingMs)}")
         StatLine("Stop ${hm(d.stoppedMs)}")
+        finish?.let { StatLine(it) }
     }
 }
+
+/** 1.19: the same readout, smaller and right-aligned, for the upper right of the map's navy bar. */
+@Composable
+fun ShiftStatsCompact(openStops: Int, driveMsToGo: Long?, modifier: Modifier = Modifier) {
+    val d = rememberTodayLog()
+    val finish = rememberFinishText(d, openStops, driveMsToGo)
+    if (d == null) return
+    Column(modifier, horizontalAlignment = Alignment.End) {
+        SmallStat(TripText.km(d.metres))
+        SmallStat("Drive ${hm(d.drivingMs)} · Stop ${hm(d.stoppedMs)}")
+        finish?.let { SmallStat(it) }
+    }
+}
+
+@Composable
+private fun SmallStat(text: String) =
+    Text(text, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 15.sp, maxLines = 1)
 
 @Composable
 private fun StatLine(text: String) = Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp)

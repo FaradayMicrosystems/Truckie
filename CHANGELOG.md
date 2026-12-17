@@ -5,6 +5,17 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.19 — 2026-12-18
+
+- **Shift readout on the map.** With a shift on, the map's navy top bar shows today's km, drive
+  time and stop time in its upper right, so the numbers stay in view while the map is open.
+- **Estimated finish time.** The shift readout (lower left on the main screen, and on the map bar)
+  gains a line like "Done ~3:45 pm": driving time left through every stop still to do, in list
+  order, plus time at each of those stops. Drive time comes from the road route (stretched 15% for
+  a van, since the free route server assumes a car with no traffic), or a 40 km/h guess offline.
+  Time per stop is today's average once 2 stops are done (kept between 2 and 20 min), 5 min before
+  that. Updates as you tick stops off, move, or every 30 s.
+
 ## v1.18.2 — 2026-12-17
 
 - **Optimize from GPS or from first in run.** New choice in the ⋮ menu. "Optimize from GPS" works

@@ -5,6 +5,14 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.18.2 — 2026-12-17
+
+- **Optimize from GPS or from first in run.** New choice in the ⋮ menu. "Optimize from GPS" works
+  as before: the nearest stop to you by road becomes stop 1. "Optimize from first in run" keeps the
+  stop at the top of the list as stop 1 and orders the rest by road distance from it, so dragging a
+  stop to the top and tapping Optimize starts the run there, even from the middle of the area (no
+  GPS needed). The Optimize button's second line shows which one is on.
+
 ## v1.18.1 — 2026-12-17
 
 - **The whole run scrolls into view again.** Since 1.18 the GPS badge and the shift readout in the

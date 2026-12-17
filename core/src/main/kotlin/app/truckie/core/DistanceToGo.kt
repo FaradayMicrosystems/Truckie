@@ -46,7 +46,17 @@ object DistanceToGo {
     fun heading(distance: String?, open: Int): String =
         if (distance != null && open > 0) "$distance to do ($open)" else "To do ($open)"
 
-    @Serializable private data class Leg(val distance: Double = 0.0)
+    /** 1.19: metres and seconds by road for the whole route in a [routeUrl] answer (the time is for the ETA). */
+    fun parseRoute(json: String): RoadRoute {
+        val res = JSON.decodeFromString(Route.serializer(), json)
+        require(res.code == "Ok") { "OSRM answered ${res.code}" }
+        val leg = res.routes.firstOrNull() ?: error("OSRM sent no route")
+        return RoadRoute(leg.distance, leg.duration)
+    }
+
+    data class RoadRoute(val meters: Double, val seconds: Double)
+
+    @Serializable private data class Leg(val distance: Double = 0.0, val duration: Double = 0.0)
     @Serializable private data class Route(val code: String = "", val routes: List<Leg> = emptyList())
 
     private val JSON = Json { ignoreUnknownKeys = true }

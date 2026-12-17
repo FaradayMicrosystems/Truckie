@@ -85,7 +85,14 @@ private const val HERE_ORANGE = 0xFFFF6D00.toInt()
  * 1.17: tap a pin and its address is copied straight away, with a pop-up to Navigate or copy it again.
  */
 @Composable
-fun StopsMapPanel(stops: List<Stop>, onClose: () -> Unit, navigate: (Stop) -> Unit = {}, modifier: Modifier = Modifier) {
+fun StopsMapPanel(
+    stops: List<Stop>,
+    onClose: () -> Unit,
+    navigate: (Stop) -> Unit = {},
+    modifier: Modifier = Modifier,
+    // 1.19: the shift readout (km, drive, stop time, finish time) in the bar's upper right.
+    stats: (@Composable () -> Unit)? = null,
+) {
     // 1.17.3: fills Truckie's whole window in place of the title bar and tabs. Its own navy top bar
     // (✕, title, legend) sits below the status bar and the map is clipped under it, so the ✕ is
     // never covered. Back closes it too.
@@ -111,28 +118,34 @@ fun StopsMapPanel(stops: List<Stop>, onClose: () -> Unit, navigate: (Stop) -> Un
                       .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
               ) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) {
-                // v0.14.0: a round ✕ in the upper left, then the title; the legend gets its own line so
-                // nothing is squashed or pushed off screen in a narrow split-screen half.
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CloseX(onClose)
-                    Text(
-                        "Map · ${stops.size} to go", Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Legend(Color(PICKUP_YELLOW), "Pickup")
-                    Legend(Color(DROPOFF_BLUE), "Drop-off")
-                    Legend(Color(HERE_ORANGE), "You")
+                // 1.19: title and legend on the left, the shift readout stacked in the upper right.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                  Column(Modifier.weight(1f)) {
+                    // v0.14.0: a round ✕ in the upper left, then the title; the legend gets its own line so
+                    // nothing is squashed or pushed off screen in a narrow split-screen half.
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        CloseX(onClose)
+                        Text(
+                            "Map · ${stops.size} to go", Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Legend(Color(PICKUP_YELLOW), "Pickup")
+                        Legend(Color(DROPOFF_BLUE), "Drop-off")
+                        Legend(Color(HERE_ORANGE), "You")
+                    }
+                  }
+                  stats?.let { Box(Modifier.padding(top = 6.dp, end = 12.dp, bottom = 6.dp)) { it() } }
                 }
                 }
               }

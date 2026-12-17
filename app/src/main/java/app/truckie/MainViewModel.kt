@@ -7,6 +7,7 @@ import app.truckie.core.ArrivalRules
 import app.truckie.core.ArrivalState
 import app.truckie.core.CsvImport
 import app.truckie.core.DistanceToGo
+import app.truckie.core.Eta
 import app.truckie.core.RunCsv
 import app.truckie.core.LatLng
 import app.truckie.core.Geo
@@ -87,6 +88,8 @@ data class UiState(
     val canOpenMaps: Boolean = false,
     /** "142 km" (or "~142 km" offline) shown as "142 km to do (12)"; null while there's nothing to show. */
     val distanceToGo: String? = null,
+    /** 1.19: driving time left through every to-do stop (OSRM time stretched for a van, or a 40 km/h guess offline). */
+    val driveMsToGo: Long? = null,
     /** 1.15b: a CSV that was opened and is waiting for "Replace to-do list" / "Add to end". */
     val csvImport: CsvImport? = null,
     /** 1.16: the Start/Continue / End shift pop-up (on opening Truckie, after the last stop, after clearing). */
@@ -148,7 +151,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Distance to go: work it out again when the to-do stops or their order change (after a
             // short pause, so a drag doesn't fire a request per slot), and every 90 s while driving.
             repo.stops.map { l -> l.open.map { it.location } }.distinctUntilChanged().collectLatest { points ->
-                if (points.isEmpty()) { _state.update { it.copy(distanceToGo = null) }; return@collectLatest }
+                if (points.isEmpty()) { _state.update { it.copy(distanceToGo = null, driveMsToGo = null) }; return@collectLatest }
                 delay(1_500)
                 while (true) {
                     refreshDistanceToGo(points)
@@ -233,24 +236,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val route = listOfNotNull(here) + stops
         if (route.size < 2) {
             // One stop and no GPS fix: nothing to measure yet.
-            _state.update { it.copy(distanceToGo = null) }
+            _state.update { it.copy(distanceToGo = null, driveMsToGo = null) }
             return
         }
         // Instant estimate first, so the label never sits empty while OSRM thinks.
+        val straight = DistanceToGo.straightLineMeters(route)
         if (_state.value.distanceToGo == null) {
-            _state.update { it.copy(distanceToGo = DistanceToGo.label(DistanceToGo.straightLineMeters(route), estimate = true)) }
+            _state.update { it.copy(distanceToGo = DistanceToGo.label(straight, estimate = true), driveMsToGo = Eta.offlineDriveMs(straight)) }
         }
         val road = try {
-            DistanceToGo.parseRouteMeters(Http.get(DistanceToGo.routeUrl(route)))
+            DistanceToGo.parseRoute(Http.get(DistanceToGo.routeUrl(route)))
         } catch (e: CancellationException) {
             throw e // the stops changed mid-request: the newer run takes over
         } catch (_: Exception) {
             null
         }
-        val text = if (road != null) DistanceToGo.label(road, estimate = false)
-        else DistanceToGo.label(DistanceToGo.straightLineMeters(route), estimate = true)
+        val text = if (road != null) DistanceToGo.label(road.meters, estimate = false)
+        else DistanceToGo.label(straight, estimate = true)
+        val drive = if (road != null) Eta.driveMs(road.seconds) else Eta.offlineDriveMs(straight)
         if (road != null) { lastStops = stops; lastHere = here }
-        _state.update { it.copy(distanceToGo = text) }
+        _state.update { it.copy(distanceToGo = text, driveMsToGo = drive) }
     }
 
     private fun change(f: (StopList) -> StopList) {

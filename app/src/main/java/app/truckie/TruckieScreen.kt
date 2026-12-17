@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package app.truckie
 
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -75,7 +76,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -306,11 +309,19 @@ fun TruckieScreen(
             }
             val baseConfig = LocalViewConfiguration.current
             val holdConfig = remember(baseConfig) { HoldToDragConfiguration(baseConfig) }
+            // 1.18.1: the badges in the bottom corner (GPS and the shift readout) grew taller in 1.18 and
+            // sat over the last stops, so the end of the run couldn't be scrolled into view. The list now
+            // leaves room for however tall the badges really are, plus a margin.
+            val showBadges = state.arrivalRunning || state.shiftOn
+            var badgesHeight by remember { mutableIntStateOf(0) }
+            val density = LocalDensity.current
+            val bottomRoom = if (showBadges) with(density) { badgesHeight.toDp() } + 24.dp else 24.dp
             LazyColumn(
-                Modifier.fillMaxSize().imePadding(),
+                // consumeWindowInsets: the Scaffold already made room for the nav bar, so the keyboard
+                // padding mustn't count it twice.
+                Modifier.fillMaxSize().consumeWindowInsets(pad).imePadding(),
                 state = listState,
-                // Room at the bottom so the GPS badge never covers the last stop.
-                contentPadding = PaddingValues(bottom = if (state.arrivalRunning) 64.dp else 16.dp),
+                contentPadding = PaddingValues(bottom = bottomRoom),
             ) {
                 state.busy?.let { busy -> item(key = "busy") {
                     Column {
@@ -374,7 +385,7 @@ fun TruckieScreen(
                 }
             }
         // 1.18: today's km, drive time and stop time from the shift log, under the GPS badge.
-        if (state.arrivalRunning || state.shiftOn) Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+        if (showBadges) Column(Modifier.align(Alignment.BottomStart).onSizeChanged { badgesHeight = it.height }.padding(12.dp)) {
             if (state.arrivalRunning) GpsBadge(state.arrival)
             if (state.shiftOn) ShiftStatsBadge(Modifier.padding(top = 6.dp))
         }

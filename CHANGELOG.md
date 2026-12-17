@@ -5,6 +5,13 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.18.1 — 2026-12-17
+
+- **The whole run scrolls into view again.** Since 1.18 the GPS badge and the shift readout in the
+  lower left sat on top of the last stops, so the end of a long run couldn't be scrolled clear of
+  them. The list now leaves room for however tall those badges are, plus a margin, and the keyboard
+  no longer double-counts the nav bar.
+
 ## v1.18 — 2026-12-16
 
 - **Shift log survives updates and restarts.** Installing an update or restarting the phone stops

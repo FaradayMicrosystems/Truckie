@@ -12,6 +12,7 @@ import app.truckie.core.LatLng
 import app.truckie.core.Geo
 import app.truckie.core.NavApp
 import app.truckie.core.OptimizeBy
+import app.truckie.core.OptimizeFrom
 import app.truckie.core.Osrm
 import app.truckie.core.Place
 import app.truckie.core.Planner
@@ -55,6 +56,8 @@ data class UiState(
     val navApp: NavApp = NavApp.GOOGLE_MAPS,
     /** What Optimize compares: road distance or drive time (menu toggle, remembered). */
     val optimizeBy: OptimizeBy = OptimizeBy.ROAD_DISTANCE,
+    /** 1.18.2: Optimize from GPS, or keep the top stop first ("from first in run"). */
+    val optimizeFrom: OptimizeFrom = OptimizeFrom.GPS,
     /** Shown while something slow runs, e.g. "Finding address…". */
     val busy: String? = null,
     /** One-line note under the next stop, e.g. the last optimize result or an error. */
@@ -101,7 +104,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _state = MutableStateFlow(
         UiState(
-            stops = repo.stops.value, navApp = prefs.navApp, optimizeBy = prefs.optimizeBy,
+            stops = repo.stops.value, navApp = prefs.navApp, optimizeBy = prefs.optimizeBy, optimizeFrom = prefs.optimizeFrom,
             autoComplete = prefs.autoComplete, arrivalRadiusM = prefs.arrivalRadiusM, arrivalDwellSeconds = prefs.arrivalDwellSeconds,
             canOpenMaps = ArrivalService.canOpenNavigationFromBackground(app),
             voiceCheckList = prefs.voiceCheckList, shiftOn = prefs.shiftOn,
@@ -510,11 +513,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(optimizeBy = by) }
     }
 
+    fun setOptimizeFrom(from: OptimizeFrom) {
+        prefs.optimizeFrom = from
+        val note = when (from) {
+            OptimizeFrom.GPS -> "Optimize now starts from where you are (GPS)."
+            OptimizeFrom.FIRST_IN_RUN -> "Optimize now keeps the top stop first and orders the rest from it. Drag a stop to the top to start there."
+        }
+        _state.update { it.copy(optimizeFrom = from, note = note) }
+    }
+
     // --- Optimize (only when the driver asks) ---
 
     fun optimize() {
         if (!Features.OPTIMIZE) return
-        if (Features.ROUTE_SOLVER) solveRoute() else chainNearestNext()
+        when {
+            Features.ROUTE_SOLVER -> solveRoute()
+            _state.value.optimizeFrom == OptimizeFrom.FIRST_IN_RUN -> chainFromFirstInRun()
+            else -> chainNearestNext()
+        }
     }
 
     /**
@@ -543,6 +559,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (!applyOrder(order)) return@launch
             val basis = if (road != null) by.short else "by straight-line distance (no road data, check signal)"
             _state.update { it.copy(busy = null, note = "Optimized ${open.size} stops, nearest next $basis.") }
+        }
+    }
+
+    /**
+     * Optimize from first in run (1.18.2): the stop at the top of the list stays stop 1 (drag one
+     * there first), then nearest next by road from it. No GPS needed.
+     */
+    private fun chainFromFirstInRun() {
+        val open = _state.value.stops.open
+        if (open.size < 3) {
+            _state.update { it.copy(note = "Add at least 3 stops to optimize from the first in the run (the top one stays put).") }
+            return
+        }
+        val by = _state.value.optimizeBy
+        viewModelScope.launch {
+            _state.update { it.copy(busy = "Optimizing ${open.size} stops from ${open[0].address}…", note = null) }
+            val points = open.map { it.location }
+            val road = runCatching { Osrm.parseGrid(Http.get(Osrm.gridUrl(points, by)), points, by) }.getOrNull()
+            val grid = road ?: Geo.estimateGrid(points, by)
+            val order = withContext(Dispatchers.Default) { Planner.fromFirstOrder(open, grid) }
+            if (!applyOrder(order)) return@launch
+            val basis = if (road != null) by.short else "by straight-line distance (no road data, check signal)"
+            _state.update { it.copy(busy = null, note = "Optimized ${open.size} stops from the first in the run (kept on top), nearest next $basis.") }
         }
     }
 

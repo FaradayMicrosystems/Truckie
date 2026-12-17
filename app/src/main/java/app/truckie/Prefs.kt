@@ -4,6 +4,7 @@ import android.content.Context
 import app.truckie.core.ArrivalRules
 import app.truckie.core.NavApp
 import app.truckie.core.OptimizeBy
+import app.truckie.core.OptimizeFrom
 
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("truckie", Context.MODE_PRIVATE)
@@ -29,6 +30,11 @@ class Prefs(context: Context) {
         get() = if (!Features.OPTIMIZE_BY_DRIVE_TIME) OptimizeBy.ROAD_DISTANCE
             else runCatching { OptimizeBy.valueOf(sp.getString("optimizeBy", null)!!) }.getOrDefault(OptimizeBy.DRIVE_TIME)
         set(v) = sp.edit().putString("optimizeBy", v.name).apply()
+
+    /** 1.18.2: where Optimize starts, the phone's GPS (default) or the stop at the top of the list. */
+    var optimizeFrom: OptimizeFrom
+        get() = runCatching { OptimizeFrom.valueOf(sp.getString("optimizeFrom", null)!!) }.getOrDefault(OptimizeFrom.GPS)
+        set(v) = sp.edit().putString("optimizeFrom", v.name).apply()
 
     /** Auto-complete a stop after stopping at it for the stop timer (v0.5). On by default since v0.13.0. */
     var autoComplete: Boolean

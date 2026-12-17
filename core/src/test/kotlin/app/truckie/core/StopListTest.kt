@@ -90,6 +90,21 @@ class StopListTest {
         assertEquals(listOf(1L, 3L, 2L), Planner.nearestNextOrder(l.open, m))
     }
 
+    @Test fun optimizeFromFirstKeepsTopStop() {
+        // Driver dragged C to the top. From C: D is closest, then A, then B.
+        val l = list("A", "B", "C", "D")
+        val top = l.moveTo(3, 1)
+        assertEquals(listOf("C", "A", "B", "D"), top.open.map { it.address })
+        val m = arrayOf(
+            //            C     A     B     D
+            doubleArrayOf(0.0, 4.0, 6.0, 1.0), // C
+            doubleArrayOf(4.0, 0.0, 2.0, 9.0), // A
+            doubleArrayOf(6.0, 2.0, 0.0, 9.0), // B
+            doubleArrayOf(1.0, 3.0, 9.0, 0.0), // D
+        )
+        assertEquals(listOf(3L, 4L, 1L, 2L), Planner.fromFirstOrder(top.open, m))
+    }
+
     @Test fun nearestNextTiesKeepAddedOrder() {
         val l = list("A", "B")
         val m = arrayOf(doubleArrayOf(0.0, 5.0, 5.0), doubleArrayOf(5.0, 0.0, 1.0), doubleArrayOf(5.0, 1.0, 0.0))

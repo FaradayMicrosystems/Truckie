@@ -40,4 +40,14 @@ object Planner {
         require(matrix.size == open.size + 1) { "Grid must cover your position plus every open stop" }
         return RouteOptimizer.nearestNext(matrix).map { open[it - 1].id }
     }
+
+    /**
+     * Optimize from first in run (1.18.2): the top open stop stays stop 1, then nearest next from it.
+     * [matrix] is the grid for `open.map { it.location }` (index 0 = the first stop).
+     */
+    fun fromFirstOrder(open: List<Stop>, matrix: Array<DoubleArray>): List<Long> {
+        require(matrix.size == open.size) { "Grid must cover every open stop" }
+        if (open.isEmpty()) return emptyList()
+        return listOf(open[0].id) + RouteOptimizer.nearestNext(matrix).map { open[it].id }
+    }
 }

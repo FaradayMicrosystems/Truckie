@@ -95,6 +95,7 @@ import app.truckie.core.ArrivalState
 import app.truckie.core.DistanceToGo
 import app.truckie.core.NavApp
 import app.truckie.core.OptimizeBy
+import app.truckie.core.OptimizeFrom
 import app.truckie.core.Stop
 import app.truckie.core.StopType
 import kotlinx.coroutines.delay
@@ -195,7 +196,7 @@ fun TruckieScreen(
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("Optimize", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 18.sp)
-                                Text(state.optimizeBy.short, color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1)
+                                Text(state.optimizeFrom.short, color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1)
                             }
                         }
                     }
@@ -206,6 +207,14 @@ fun TruckieScreen(
                                 DropdownMenuItem(
                                     text = { Text((if (state.navApp == app) "● " else "○ ") + "Navigate with ${app.label}") },
                                     onClick = { vm.setNavApp(app); menuOpen = false },
+                                )
+                            }
+                            HorizontalDivider()
+                            // 1.18.2: where Optimize starts.
+                            OptimizeFrom.entries.forEach { from ->
+                                DropdownMenuItem(
+                                    text = { Text((if (state.optimizeFrom == from) "● " else "○ ") + from.label) },
+                                    onClick = { vm.setOptimizeFrom(from); menuOpen = false },
                                 )
                             }
                             if (Features.OPTIMIZE_BY_DRIVE_TIME) {

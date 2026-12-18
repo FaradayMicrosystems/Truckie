@@ -7,6 +7,11 @@ features, Z fixes and looks). Every change ships straight from `main`. Sections 
 
 ## v1.21.1 — 2026-12-18
 
+- **Km to do fixed: it was far too high on city runs.** The road route behind "km to do" wasn't
+  allowed to turn around at a stop, so after every drop it had to drive on and find a way back
+  (sometimes along a motorway beside the stop). One run showed 108 km for about 23 km. It may now
+  turn around at stops, like a real driver. The stop order (Optimize) was never affected, and
+  neither are the GPS-logged km in Work history.
 - **No more 10% buffer.** "Km to do" is back to the plain route distance (1.20.3's +10% is gone),
   and the "Charge here" line uses plain road km too. The 30% dotted line stays as the only warning.
 

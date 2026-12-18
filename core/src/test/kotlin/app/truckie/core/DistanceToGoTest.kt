@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 class DistanceToGoTest {
     @Test fun routeUrlKeepsOrderLngFirst() {
         val url = DistanceToGo.routeUrl(listOf(LatLng(-33.5, 151.25), LatLng(-33.6, 151.3)))
-        assertEquals("https://router.project-osrm.org/route/v1/driving/151.250000,-33.500000;151.300000,-33.600000?overview=false&steps=false", url)
+        assertEquals("https://router.project-osrm.org/route/v1/driving/151.250000,-33.500000;151.300000,-33.600000?overview=false&steps=false&continue_straight=false", url)
     }
 
     @Test fun readsTotalRoadDistance() {

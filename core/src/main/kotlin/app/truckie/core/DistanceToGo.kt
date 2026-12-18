@@ -9,11 +9,18 @@ import java.util.Locale
  * through every stop still to do, in the order on screen. Read-only, never tappable.
  */
 object DistanceToGo {
-    /** One OSRM route call through all the points in order; only the total distance is asked for. */
+    /**
+     * One OSRM route call through all the points in order; only the total distance is asked for.
+     * 1.21.1: continue_straight=false lets the route turn around at a stop. The car profile's default
+     * forbids a U-turn at every stop, so after each drop the route had to carry on and find a way
+     * back (a motorway the pin sat beside, a one-way, an industrial loop): Aurora saw 108 km to do
+     * for a 23 km run around the port. Optimize uses OSRM's table, which never had this, so the
+     * order was right while the km were not.
+     */
     fun routeUrl(points: List<LatLng>, base: String = "https://router.project-osrm.org"): String =
         "$base/route/v1/driving/" + points.joinToString(";") { p ->
             String.format(Locale.US, "%.6f,%.6f", p.lng, p.lat)
-        } + "?overview=false&steps=false"
+        } + "?overview=false&steps=false&continue_straight=false"
 
     /** Metres by road for the whole route in a [routeUrl] answer. */
     fun parseRouteMeters(json: String): Double {

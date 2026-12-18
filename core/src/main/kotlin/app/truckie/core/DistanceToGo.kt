@@ -60,12 +60,18 @@ object DistanceToGo {
         val res = JSON.decodeFromString(Route.serializer(), json)
         require(res.code == "Ok") { "OSRM answered ${res.code}" }
         val leg = res.routes.firstOrNull() ?: error("OSRM sent no route")
-        return RoadRoute(leg.distance, leg.duration)
+        return RoadRoute(leg.distance, leg.duration, leg.legs.map { it.distance })
     }
 
-    data class RoadRoute(val meters: Double, val seconds: Double)
+    /** 1.21: [legMeters] is each leg between the points in order (one fewer than the points), for the charge line. */
+    data class RoadRoute(val meters: Double, val seconds: Double, val legMeters: List<Double> = emptyList())
 
-    @Serializable private data class Leg(val distance: Double = 0.0, val duration: Double = 0.0)
+    /** 1.21: offline legs, each straight line times 1.3, like [straightLineMeters]. */
+    fun straightLineLegs(points: List<LatLng>): List<Double> =
+        points.zipWithNext { a, b -> Geo.haversineMeters(a, b) * 1.3 }
+
+    @Serializable private data class LegPart(val distance: Double = 0.0)
+    @Serializable private data class Leg(val distance: Double = 0.0, val duration: Double = 0.0, val legs: List<LegPart> = emptyList())
     @Serializable private data class Route(val code: String = "", val routes: List<Leg> = emptyList())
 
     private val JSON = Json { ignoreUnknownKeys = true }

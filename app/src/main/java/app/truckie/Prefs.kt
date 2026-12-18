@@ -76,6 +76,17 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("shiftOn", false)
         set(v) = sp.edit().putBoolean("shiftOn", v).apply()
 
+    /** 1.21: the range typed at Start/Continue (km; 0 = none), the day it was typed, and that day's logged metres then. */
+    var rangeKm: Int
+        get() = sp.getInt("rangeKm", 0)
+        set(v) = sp.edit().putInt("rangeKm", v).apply()
+    var rangeDate: String
+        get() = sp.getString("rangeDate", "") ?: ""
+        set(v) = sp.edit().putString("rangeDate", v).apply()
+    var rangeMetresAtSet: Float
+        get() = sp.getFloat("rangeMetresAtSet", 0f)
+        set(v) = sp.edit().putFloat("rangeMetresAtSet", v).apply()
+
     companion object {
         /** v0.13.0: the app starts with a 1:00 stop timer (the core rules keep 2:00 for their tests). */
         const val DEFAULT_STOP_TIMER_SECONDS = 60

@@ -5,6 +5,16 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.21 — 2026-12-18
+
+- **EV range and a "Charge here" line.** Tapping Start/Continue in the shift pop-up now asks
+  "What's your estimated range?": punch in the km on the dash (Skip keeps today's earlier one).
+  Truckie takes off the km you've driven since (from the shift log), walks your to-do stops in order
+  by road plus the 10% buffer, and draws a thick light-blue dotted "⚡ Charge here · ~98 km left"
+  line under the last stop that keeps you above 30% of the range you typed. Already under 30%, it
+  shows "⚡ Charge now" above the next stop. No line when the whole run fits. Works for any vehicle,
+  since the reference is whatever you type. A range typed on another day doesn't count.
+
 ## v1.20.3 — 2026-12-18
 
 - **Km to do includes a 10% buffer.** The "142 km to do" heading now shows the road distance

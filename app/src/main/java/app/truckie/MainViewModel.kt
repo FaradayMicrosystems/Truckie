@@ -17,6 +17,8 @@ import app.truckie.core.OptimizeBy
 import app.truckie.core.OptimizeFrom
 import app.truckie.core.Osrm
 import app.truckie.core.Place
+import app.truckie.core.RangePlan
+import app.truckie.core.TripTracker
 import app.truckie.core.Planner
 import app.truckie.core.Release
 import app.truckie.core.RouteOptimizer
@@ -106,7 +108,21 @@ data class UiState(
     val shiftOn: Boolean = false,
     /** 1.16: the day summary screen is open. */
     val showSummary: Boolean = false,
-)
+    /** 1.21: road metres to reach each to-do stop from the one before (first from GPS, or 0); null until measured. */
+    val legMeters: List<Double>? = null,
+    /** 1.21: today's typed range in km (null if none typed today), the metres logged when typed, and logged now. */
+    val rangeKm: Int? = null,
+    val rangeMetresAtSet: Double = 0.0,
+    val todayMetres: Double = 0.0,
+) {
+    /** 1.21: where the "Charge here" line goes in the to-do list, or null for no line. */
+    val chargeLine: RangePlan.ChargeLine?
+        get() {
+            val range = rangeKm ?: return null
+            val legs = legMeters?.takeIf { it.size == stops.open.size } ?: return null
+            return RangePlan.chargeLine(range, RangePlan.kmLeftNow(range, rangeMetresAtSet, todayMetres), legs)
+        }
+}
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = StopRepository.init(app)
@@ -142,6 +158,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch { TripLogService.running.collect { _state.update { it.copy(shiftOn = prefs.shiftOn) } } }
+        // 1.21: km driven today (for the range left), re-read whenever the shift log writes.
+        viewModelScope.launch { TripLogDb.changed.collect { refreshRange() } }
         viewModelScope.launch { Arrivals.status.collect { a -> _state.update { it.copy(arrival = a) } } }
         viewModelScope.launch { Arrivals.running.collect { r -> _state.update { it.copy(arrivalRunning = r) } } }
         // Auto-completed while the phone screen is up: same as the green button, so show the 5-second countdown here.
@@ -166,7 +184,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // short pause, so a drag doesn't fire a request per slot), and every 60 s while driving
             // (1.20.2: was 90 s; a new road time is only fetched after moving 300 m+).
             repo.stops.map { l -> l.open.map { it.location } }.distinctUntilChanged().collectLatest { points ->
-                if (points.isEmpty()) { _state.update { it.copy(distanceToGo = null, driveMsToGo = null) }; return@collectLatest }
+                if (points.isEmpty()) { _state.update { it.copy(distanceToGo = null, driveMsToGo = null, legMeters = null) }; return@collectLatest }
                 delay(1_500)
                 while (true) {
                     refreshDistanceToGo(points)
@@ -251,7 +269,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val route = listOfNotNull(here) + stops
         if (route.size < 2) {
             // One stop and no GPS fix: nothing to measure yet.
-            _state.update { it.copy(distanceToGo = null, driveMsToGo = null) }
+            _state.update { it.copy(distanceToGo = null, driveMsToGo = null, legMeters = null) }
             return
         }
         // Instant estimate first, so the label never sits empty while OSRM thinks.
@@ -271,7 +289,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         else DistanceToGo.label(DistanceToGo.withBuffer(straight), estimate = true)
         val drive = if (road != null) Eta.driveMs(road.seconds) else Eta.offlineDriveMs(straight)
         if (road != null) { lastStops = stops; lastHere = here }
-        _state.update { it.copy(distanceToGo = text, driveMsToGo = drive, driveMeasuredAt = System.currentTimeMillis()) }
+        // 1.21: one leg per to-do stop for the charge line (no GPS: the first stop costs nothing to reach).
+        val legs = (road?.legMeters?.takeIf { it.size == route.size - 1 } ?: DistanceToGo.straightLineLegs(route))
+            .let { if (here == null) listOf(0.0) + it else it }
+        _state.update { it.copy(distanceToGo = text, driveMsToGo = drive, driveMeasuredAt = System.currentTimeMillis(), legMeters = legs) }
     }
 
     private fun change(f: (StopList) -> StopList) {
@@ -499,6 +520,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 note = if (ok) it.note else "Truckie needs location to log your shift. Allow it for Truckie in Android settings, then tap Start/Continue in ⋮.",
             )
         }
+    }
+
+    /**
+     * 1.21: the range typed after Start/Continue, in km. Null (Skip) keeps today's earlier one.
+     * Remembers today's logged km at that moment, so km driven afterwards come off it.
+     */
+    fun setRange(km: Int?) {
+        if (km == null) return
+        viewModelScope.launch {
+            val today = TripTracker().dateOf(System.currentTimeMillis())
+            val metres = withContext(Dispatchers.IO) { TripLogDb.get(getApplication()).day(today).metres }
+            prefs.rangeKm = km; prefs.rangeDate = today; prefs.rangeMetresAtSet = metres.toFloat()
+            refreshRange()
+        }
+    }
+
+    /** 1.21: today's range reference and logged km into the state (a range typed on another day doesn't count). */
+    private suspend fun refreshRange() {
+        val today = TripTracker().dateOf(System.currentTimeMillis())
+        val metres = withContext(Dispatchers.IO) { runCatching { TripLogDb.get(getApplication()).day(today).metres }.getOrDefault(0.0) }
+        val range = prefs.rangeKm.takeIf { it > 0 && prefs.rangeDate == today }
+        _state.update { it.copy(rangeKm = range, rangeMetresAtSet = prefs.rangeMetresAtSet.toDouble(), todayMetres = metres) }
     }
 
     /** End shift: closes the shift's row (nothing is deleted), stops logging, shows the day summary. */

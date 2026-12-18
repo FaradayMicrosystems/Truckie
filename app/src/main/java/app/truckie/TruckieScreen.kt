@@ -360,6 +360,9 @@ fun TruckieScreen(
                 item(key = "todo-header") {
                     RunHeader(open = open.size, done = state.stops.done.size, toGo = state.distanceToGo, canDrag = Features.DRAG_REORDER && open.size > 1)
                 }
+                // 1.21: the "Charge here" line from the range typed at Start/Continue.
+                val charge = state.chargeLine
+                if (charge != null && charge.afterIndex < 0 && open.isNotEmpty()) item(key = "charge-now") { ChargeHereLine(charge.kmLeft, now = true) }
                 itemsIndexed(open, key = { _, stop -> stop.id }) { index, stop ->
                     ReorderableItem(reorderState, key = stop.id, enabled = Features.DRAG_REORDER) { isDragging ->
                         val lift by animateDpAsState(if (isDragging) 8.dp else 0.dp, label = "lift")
@@ -383,6 +386,7 @@ fun TruckieScreen(
                             }
                         }
                     }
+                    if (charge != null && charge.afterIndex == index && index < open.lastIndex) ChargeHereLine(charge.kmLeft, now = false)
                 }
                 val done = state.stops.done
                 if (done.isNotEmpty()) {
@@ -425,7 +429,7 @@ fun TruckieScreen(
     // 1.16: drawn after the other launch pop-ups so it sits on top.
     if (state.shiftPrompt) ShiftPrompt(
         state.shiftOn, onStartContinue = startContinue, onEndShift = vm::endShift, onSummary = vm::openSummary,
-        onDismiss = vm::startContinue,
+        onDismiss = vm::startContinue, onRange = vm::setRange,
     )
     if (state.showSummary) DaySummaryDialog(onClose = vm::closeSummary)
     if (state.askNavigateNext) state.stops.next?.let { next ->

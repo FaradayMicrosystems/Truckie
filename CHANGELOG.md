@@ -5,6 +5,13 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.20.3 — 2026-12-18
+
+- **Km to do includes a 10% buffer.** The "142 km to do" heading now shows the road distance
+  through the stops still to do plus 10% (the offline "~" guess too), since real driving runs a bit
+  over the route. Handy for keeping a range reserve at the end of the day. The time left isn't
+  changed by this.
+
 ## v1.20.2 — 2026-12-18
 
 - **Time left instead of a finish time.** The shift readout (main screen and map bar) now shows

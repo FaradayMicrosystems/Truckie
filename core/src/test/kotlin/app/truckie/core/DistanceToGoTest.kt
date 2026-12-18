@@ -27,6 +27,11 @@ class DistanceToGoTest {
         assertEquals(0.0, DistanceToGo.straightLineMeters(listOf(a)))
     }
 
+    @Test fun kmToDoCarriesATenPercentBuffer() {
+        assertEquals(110_000.0, DistanceToGo.withBuffer(100_000.0), 0.001)
+        assertEquals("110 km", DistanceToGo.label(DistanceToGo.withBuffer(100_000.0), estimate = false))
+    }
+
     @Test fun labels() {
         assertEquals("142 km", DistanceToGo.label(142_400.0, estimate = false))
         assertEquals("~1,204 km", DistanceToGo.label(1_204_000.0, estimate = true))

@@ -226,7 +226,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        vm.tickClock() // 1.20.1: finish time counts from the real time the moment Truckie is back
         Arrivals.phoneVisible = true
         Arrivals.inMultiWindow = isInMultiWindowMode
         vm.refreshArrivalSettings()

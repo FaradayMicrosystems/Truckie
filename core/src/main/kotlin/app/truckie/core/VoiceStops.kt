@@ -7,7 +7,8 @@ data class SpokenStop(val text: String, val type: StopType = StopType.DELIVERY)
  * v0.9.0: several stops said in one go, e.g.
  * "12 Smith Street Newtown next 40 King Street Penrith then pickup 5 Depot Road".
  *
- * Stops are split on "next", "next stop", "then", "and then", "new stop", full stops,
+ * Stops are split on "next", "next stop", "then", "and then", "new stop", full stops (1.19.1: not
+ * when the next bit carries on the address, see [continues]),
  * semicolons and new lines. Not on plain "and" or commas: addresses carry those
  * ("Smith and Jones Road", "12 Smith St, Newtown"), and not on "stop" ("Truck Stop Lane"). A stop that starts with "pickup" / "pick up"
  * is a pickup. Order is kept exactly as spoken.
@@ -18,8 +19,16 @@ data class SpokenStop(val text: String, val type: StopType = StopType.DELIVERY)
  */
 object VoiceStops {
     private val SPLIT = Regex(
-        """(?i)(?:[.;\n]+|\s*\b(?:and\s+then|then|next(?:\s+stop)?|new\s+stop)\b[\s,:]*)""",
+        """(?i)(?:[;\n]+|\s*\b(?:and\s+then|then|next(?:\s+stop)?|new\s+stop)\b[\s,:]*)""",
     )
+    // 1.19.1: full stops are only a maybe-split. Speech recognisers write "12 Smith St. Newtown" or put
+    // a full stop at a pause ("258 Leitchs Road. Brendale."), and splitting there kept only the street.
+    private val SENTENCE = Regex("""\.+(?=\s|$)""")
+    private const val STREET_TYPE = """(?:street|st|road|rd|avenue|ave|av|drive|dr|court|ct|place|pl|lane|ln|way|crescent|cres|cr|parade|pde|highway|hwy|boulevard|blvd|bvd|close|cl|terrace|tce|circuit|cct|grove|gr|esplanade|esp|square|sq|parkway|pkwy|track|trail|loop|rise|row|mews|mount|mt|saint|point|pt|north|south|east|west|nth|sth)"""
+    /** Said so far is a house number alone ("258", "Unit 4/12") or ends in a street type ("… Leitchs Road"): the suburb is still to come. */
+    private val INCOMPLETE = Regex("""(?i)^(?:(?:unit|u|lot|shop|suite|level|factory)\s*)?\d+[a-z]?(?:\s*[/-]\s*\d+[a-z]?)?$|\b$STREET_TYPE$""")
+    /** Just a state, postcode or country: always belongs to the address before it. */
+    private val REGION_ONLY = Regex("""(?i)^(?:(?:qld|queensland|nsw|new\s+south\s+wales|vic|victoria|sa|south\s+australia|wa|western\s+australia|tas|tasmania|nt|northern\s+territory|act|australia|\d{4})[\s,.]*)+$""")
     // The words that start a tagged stop, as voice typing tends to write them.
     private const val PICKUP_WORD = """pick(?:ed)?\s*-?\s*ups?"""
     private const val DELIVERY_WORD = """(?:deliver(?:y|ies|ing|ed)?|drop\s*-?\s*off)"""
@@ -59,8 +68,35 @@ object VoiceStops {
         return Heard(split(rest), finished)
     }
 
+    /** 1.19.1: true when [said] looks like an address with its suburb still to come. */
+    fun incomplete(said: String): Boolean = INCOMPLETE.containsMatchIn(said.trim().trim(',', '.', ' '))
+
+    /**
+     * 1.19.1: does [next] (as heard, before any tidying) carry on the address in [prev], rather than
+     * start a new stop? Yes when [next] is only a state/postcode, or when [prev] is [incomplete] and
+     * [next] doesn't start like a stop of its own (a number, "unit…", "next", "pick up", "deliver"…).
+     */
+    fun continues(prev: String, next: String): Boolean {
+        val n = next.trim().trim(',', '.', ' ')
+        if (n.isEmpty() || REGION_ONLY.matches(n)) return true
+        if (NEW_START.containsMatchIn(n)) return false
+        return incomplete(prev)
+    }
+    private val NEW_START = Regex("""(?i)^(?:\d|(?:unit|lot|shop|suite|level|factory|block|next|then|and\s+then|new\s+stop|$PICKUP_WORD|$DELIVERY_WORD)\b)""")
+
+    /** Splits on full stops, but glues a piece back on when it carries on the address before it. */
+    private fun sentences(part: String): List<String> {
+        val out = mutableListOf<String>()
+        for (piece in part.split(SENTENCE)) {
+            if (piece.isBlank()) continue
+            if (out.isNotEmpty() && continues(out.last(), piece)) out[out.size - 1] = out.last().trimEnd() + " " + piece.trim()
+            else out += piece
+        }
+        return out
+    }
+
     fun split(transcript: String): List<SpokenStop> =
-        transcript.split(SPLIT).flatMap { it.split(SPLIT_BEFORE_TAG) }.mapNotNull { part ->
+        transcript.split(SPLIT).flatMap(::sentences).flatMap { it.split(SPLIT_BEFORE_TAG) }.mapNotNull { part ->
             var t = part.trim().trim(',', ' ')
             t = FILLER.replace(t, "")
             val type = if (PICKUP.containsMatchIn(t)) StopType.PICKUP else StopType.DELIVERY

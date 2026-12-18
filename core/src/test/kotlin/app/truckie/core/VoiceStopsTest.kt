@@ -2,6 +2,8 @@ package app.truckie.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class VoiceStopsTest {
     private fun texts(s: String) = VoiceStops.split(s).map { it.text }
@@ -135,5 +137,40 @@ class VoiceStopsTest {
         val h = VoiceStops.hear("pick up 258 Leitchs Road Brendale delivery 207 Todds Road Lawnton, done")
         assertEquals(listOf(StopType.PICKUP, StopType.DELIVERY), h.stops.map { it.type })
         assertEquals(true, h.finished)
+    }
+}
+
+class VoiceStopsFullStopTest {
+    private fun texts(s: String) = VoiceStops.split(s).map { it.text }
+
+    @Test fun abbreviationDotsDontCutTheSuburbOff() {
+        assertEquals(listOf("12 Smith St Newtown"), texts("12 Smith St. Newtown"))
+        assertEquals(listOf("12 Acland St St Kilda"), texts("12 Acland St. St. Kilda"))
+        assertEquals(listOf("3 Logan Rd Mt Gravatt"), texts("3 Logan Rd. Mt. Gravatt"))
+    }
+
+    @Test fun aPauseFullStopKeepsTheAddressTogether() {
+        assertEquals(listOf("258 Leitchs Road Brendale"), texts("258 Leitchs Road. Brendale."))
+        assertEquals(listOf("258 Leitchs Road Brendale QLD 4500"), texts("258 Leitchs Road. Brendale. QLD 4500."))
+        assertEquals(listOf("258 Leitchs Road Brendale"), texts("258. Leitchs Road Brendale"))
+    }
+
+    @Test fun aFullStopBeforeANewAddressStillSplits() {
+        assertEquals(listOf("10 A Rd", "10 B Rd"), texts("10 A Rd. 10 B Rd"))
+        assertEquals(listOf("12 Smith St Newtown", "Westfield Penrith"), texts("12 Smith St Newtown. Westfield Penrith"))
+        assertEquals(
+            listOf(StopType.DELIVERY to "12 Smith St", StopType.PICKUP to "4 Mill Rd"),
+            VoiceStops.split("12 Smith St. Pick up 4 Mill Rd").map { it.type to it.text },
+        )
+    }
+
+    @Test fun continuesAcrossPauses() {
+        assertTrue(VoiceStops.continues("258 Leitchs Road", "Brendale"))
+        assertTrue(VoiceStops.continues("258", "Leitchs Road Brendale"))
+        assertTrue(VoiceStops.continues("258 Leitchs Road Brendale", "Queensland 4500"))
+        assertFalse(VoiceStops.continues("258 Leitchs Road Brendale", "Westfield Chermside"))
+        assertFalse(VoiceStops.continues("258 Leitchs Road", "40 King Street"))
+        assertFalse(VoiceStops.continues("258 Leitchs Road", "next 40 King Street"))
+        assertFalse(VoiceStops.continues("258 Leitchs Road", "pick up Bunnings"))
     }
 }

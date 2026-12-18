@@ -3,6 +3,7 @@ package app.truckie
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.truckie.core.AddressMatch
 import app.truckie.core.ArrivalRules
 import app.truckie.core.ArrivalState
 import app.truckie.core.CsvImport
@@ -38,6 +39,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** One stop from a voice list (v0.9.0), shown on the check list before it is added. */
+/** 1.19.1: how long an address missing its suburb waits for the rest after a pause. */
+private const val VOICE_HOLD_MS = 6_000L
+
 data class VoiceItem(
     val id: Int,
     val heard: String,
@@ -314,16 +318,51 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch { items.forEach { lookUp(it.id, it.heard) } }
             return false
         }
-        val session = voiceSession
-        spoken.forEach { stop ->
-            session.queued++
-            viewModelScope.launch { voiceQueue.withLock { autoAdd(stop, session) } }
+        // 1.19.1: the phone's speech service often hands over "258 Leitchs Road" and "Brendale" as two
+        // turns when the driver pauses. An address still missing its suburb waits a moment for the rest.
+        var stops = spoken
+        val held = heldStop
+        heldStop = null
+        heldFlush?.cancel()
+        if (held != null) {
+            stops = if (stops.isNotEmpty() && VoiceStops.continues(held.text, transcript)) {
+                listOf(held.copy(text = held.text + " " + stops.first().text)) + stops.drop(1)
+            } else listOf(held) + stops
         }
-        if (spoken.isEmpty() && !heard.finished) {
+        if (!heard.finished && stops.isNotEmpty() && VoiceStops.incomplete(stops.last().text)) {
+            heldStop = stops.last()
+            stops = stops.dropLast(1)
+            holdForMore()
+        }
+        stops.forEach(::queueVoiceAdd)
+        if (spoken.isEmpty() && held == null && !heard.finished) {
             _state.update { it.copy(note = "Didn't catch an address in \"${transcript.trim()}\". Say it again, or \"done\" / \"stop\" to finish.") }
         }
         if (heard.finished) voiceFinished()
         return !heard.finished
+    }
+
+    private var heldStop: SpokenStop? = null
+    private var heldFlush: kotlinx.coroutines.Job? = null
+
+    private fun queueVoiceAdd(stop: SpokenStop) {
+        val session = voiceSession
+        session.queued++
+        viewModelScope.launch { voiceQueue.withLock { autoAdd(stop, session) } }
+    }
+
+    /** Adds the held address once the driver has stopped talking for [VOICE_HOLD_MS]. */
+    private fun holdForMore() {
+        heldFlush?.cancel()
+        heldFlush = viewModelScope.launch {
+            delay(VOICE_HOLD_MS)
+            heldStop?.let { heldStop = null; queueVoiceAdd(it) }
+        }
+    }
+
+    private fun flushHeldStop() {
+        heldFlush?.cancel()
+        heldStop?.let { heldStop = null; queueVoiceAdd(it) }
     }
 
     /** Hands-free voice: counts for the note when the driver finishes. */
@@ -334,13 +373,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun autoAdd(stop: SpokenStop, session: VoiceSession) {
         val found = runCatching { places.search(stop.text, places.here()) }.getOrDefault(emptyList())
         val place = found.firstOrNull()
-        if (place != null) {
-            change { it.add(place.label, place.location, stop.type) }
+        // 1.19.1: keep the spoken address when the lookup lost the house number, so Navigate sends
+        // Google Maps / Waze the full address, not the middle of the street or suburb.
+        val address = place?.let { AddressMatch.addressFor(stop.text, it) }
+        if (place != null && address != null) {
+            change { it.add(address, place.location, stop.type) }
             session.added++
         } else {
             session.missed += stop.text
         }
-        _state.update { it.copy(note = voiceNote(session, done = false) + if (place != null) " Last: ${place.label}" else " Couldn't find \"${stop.text}\".") }
+        val last = when {
+            place == null -> " Couldn't find \"${stop.text}\"."
+            AddressMatch.exact(stop.text, place) -> " Last: ${place.label}"
+            else -> " Last: $address (map pin is near it; Navigate uses the full address)"
+        }
+        _state.update { it.copy(note = voiceNote(session, done = false) + last) }
     }
 
     private fun voiceNote(s: VoiceSession, done: Boolean): String = buildString {
@@ -350,6 +397,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "done", or the mic was closed: say what got added once every lookup has finished. */
     fun voiceFinished() {
+        flushHeldStop()
         val session = voiceSession
         voiceSession = VoiceSession()
         if (session.queued == 0) return
@@ -371,7 +419,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         updateVoice(id) {
             it.copy(
                 heard = text, looking = false, pick = 0,
-                matches = found.getOrDefault(emptyList()),
+                matches = AddressMatch.rank(text, found.getOrDefault(emptyList())),
                 error = found.exceptionOrNull()?.let { e -> "Couldn't look up (${e.message ?: "no signal"})" },
             )
         }
@@ -398,7 +446,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun voiceAddAll() {
         val items = _state.value.voice ?: return
         val ready = items.filter { it.place != null }
-        change { l -> ready.fold(l) { acc, v -> acc.add(v.place!!.label, v.place!!.location, v.type) } }
+        change { l -> ready.fold(l) { acc, v -> acc.add(AddressMatch.addressFor(v.heard, v.place!!), v.place!!.location, v.type) } }
         val missed = items.filter { it.place == null }.map { it.heard }
         val note = buildString {
             append("Added ${ready.size} stop${if (ready.size == 1) "" else "s"} to the end, in the order you said them.")
@@ -408,7 +456,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun voiceListening(on: Boolean) = _state.update { it.copy(voiceListening = on, voicePartial = "") }
-    fun voicePartial(words: String) = _state.update { it.copy(voicePartial = words) }
+    fun voicePartial(words: String) {
+        // Still talking: keep holding an address that's waiting for its suburb.
+        if (words.isNotBlank() && heldStop != null) holdForMore()
+        _state.update { it.copy(voicePartial = words) }
+    }
 
     /** Voice typing isn't on this phone, or it gave up. */
     fun voiceUnavailable(why: String) = _state.update { it.copy(note = why) }

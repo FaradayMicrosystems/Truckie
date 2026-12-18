@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,6 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -288,16 +292,29 @@ private fun rememberTodayLog(): DayLog? {
 
 /**
  * 1.19: "Done ~3:45 pm", when the run should be finished: driving time left plus time at each stop
- * still to do (today's average once 2 are done, else 5 min). Ticks every 30 s. Null with nothing to do
- * or nothing measured yet.
+ * still to do (1.19.2: 10 min each until 3 are done today, then today's average). Null with nothing
+ * to do or nothing measured yet.
+ *
+ * 1.19.2 fix: Aurora saw "Done ~11:12 am" at 12:34 pm. The clock came from a remembered value that
+ * only a 30 s timer moved on; when that timer stalled (Truckie behind Maps, screen off), every redraw
+ * kept the old time, so the finish time slid into the past as stops were ticked off. Now the real
+ * clock is read on every redraw, the timer only forces a redraw, and coming back to Truckie
+ * (resume) forces one too.
  */
 @Composable
 private fun rememberFinishText(day: DayLog?, openStops: Int, driveMsToGo: Long?): String? {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
+    var tick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); tick++ } }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME || e == Lifecycle.Event.ON_START) tick++ }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    if (tick < 0) return null // reading tick lets the timer and resume redraw this
     if (openStops <= 0 || driveMsToGo == null) return null
     val perStop = Eta.perStopMs(day?.stoppedMs ?: 0, day?.stopsDone ?: 0)
-    return "Done ~" + clock(Eta.finishAt(now, driveMsToGo, openStops, perStop))
+    return "Done ~" + clock(Eta.finishAt(System.currentTimeMillis(), driveMsToGo, openStops, perStop))
 }
 
 /** 1.18: small lower-left readout while a shift is on: today's km, drive time and stop time; 1.19 adds the finish time. */

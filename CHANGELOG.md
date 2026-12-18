@@ -13,8 +13,9 @@ features, Z fixes and looks). Every change ships straight from `main`. Sections 
   screen the map gets two thirds; the stops third never gets narrower than a phone, so the
   next-stop card reads the same. Switches live as the window is resized. Phone portrait is
   unchanged (map behind the Map button).
-- **End shift asks first: "Clear all stops?"** Yes ends the shift and clears the stops, No ends the
-  shift and keeps them, Cancel keeps the shift going (a stray tap mid-day is harmless). The GPS log
+- **End shift asks first: "Clear all stops too?"** Two smaller buttons side by side, "Yes, clear"
+  (end the shift and clear the stops) and "No, keep" (end the shift, keep the stops), with a big blue
+  "✕ Cancel" underneath that keeps the shift going, so a stray tap mid-day is harmless. The GPS log
   and Work history are kept either way.
 - **Stop list a notch smaller.** Addresses 15 sp (was 17), slimmer rows and number badges, so more
   of the run fits on screen. The next-stop card is unchanged.

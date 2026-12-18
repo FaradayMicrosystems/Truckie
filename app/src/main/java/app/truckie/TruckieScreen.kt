@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.OutlinedButton
 import app.truckie.core.PaneSplit
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -532,15 +533,30 @@ fun TruckieScreen(
     if (confirmEndShift) {
         AlertDialog(
             onDismissRequest = { confirmEndShift = false },
-            title = { Text("End shift. Clear all stops?") },
-            text = { Text("Yes: end the shift and clear every stop for a fresh start.\nNo: end the shift and keep the stops.\nCancel: keep the shift going.") },
-            confirmButton = {
-                Row {
-                    TextButton(onClick = { confirmEndShift = false; vm.endShift(); vm.clearAll() }) { Text("Yes") }
-                    TextButton(onClick = { confirmEndShift = false; vm.endShift() }) { Text("No") }
+            title = { Text("End shift?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Clear all stops too? Your GPS log and Work history are kept either way.")
+                    // Two smaller choices side by side, then one big blue way out underneath.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(
+                            onClick = { confirmEndShift = false; vm.endShift(); vm.clearAll() },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                        ) { Text("Yes, clear", fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                        OutlinedButton(
+                            onClick = { confirmEndShift = false; vm.endShift() },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                        ) { Text("No, keep", fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                    }
+                    Button(
+                        onClick = { confirmEndShift = false },
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = ButtonDefaults.buttonColors(containerColor = NavBlue, contentColor = Color.White),
+                    ) { Text("✕  Cancel", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmEndShift = false }) { Text("Cancel") } },
+            confirmButton = {},
         )
     }
     if (confirmClear) {

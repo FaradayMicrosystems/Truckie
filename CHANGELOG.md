@@ -5,6 +5,18 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.20 — 2026-12-18
+
+- **Deliveries per day and per hour in Work history.** Tap a day: under its shifts you now see
+  time on shift, how many deliveries you did, and deliveries per hour (deliveries ÷ time on shift;
+  a shift still on counts up to now). Pickups aren't counted as deliveries.
+- The count lives in a **new `drops` table** in the trip log (one row per stop ticked off, with its
+  type). The database upgrade only adds that table: nothing already saved is changed or deleted.
+  Undo / put back takes the tick away again, as before.
+- Days before 1.20 had no delivery count, so they show "Stops done (before 1.20)" (pickups
+  included) and the per-hour from that. On the day you update, only ticks after the update count
+  as deliveries.
+
 ## v1.19.2 — 2026-12-18
 
 - **Finish time no longer lands in the past.** It could show "Done ~11:12 am" at 12:34 pm: the

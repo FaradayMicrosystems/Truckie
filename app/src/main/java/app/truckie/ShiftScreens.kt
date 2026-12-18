@@ -37,6 +37,18 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import app.truckie.core.DayLog
 import app.truckie.core.Eta
+import app.truckie.core.RangePlan
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import app.truckie.core.TripText
 import app.truckie.core.TripTracker
 import app.truckie.core.WorkDay
@@ -57,13 +69,20 @@ private val EndRed = Color(0xFFC62828)
 /**
  * 1.16: the shift pop-up. Shows when Truckie opens, after the last stop and after clearing the stops,
  * so logging the shift is hard to forget. Two big buttons, nothing else to decide.
+ * 1.21: Start/Continue then asks for the range on the dash ([onRange]: km, or null for Skip).
  */
 @Composable
 fun ShiftPrompt(
     shiftOn: Boolean, onStartContinue: () -> Unit, onEndShift: () -> Unit, onSummary: () -> Unit,
     /** Back button: carries on like Start/Continue, but doesn't open the mic. */
     onDismiss: () -> Unit = onStartContinue,
+    onRange: (Int?) -> Unit = {},
 ) {
+    var askRange by remember { mutableStateOf(false) }
+    if (askRange) {
+        RangePrompt(onDone = { km -> onRange(km); onStartContinue() }, onBack = { onRange(null); onDismiss() })
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(dismissOnClickOutside = false),
@@ -75,7 +94,7 @@ fun ShiftPrompt(
                     else "Start/Continue logs your km and time from GPS until you end the shift.",
                 )
                 Button(
-                    onClick = onStartContinue,
+                    onClick = { askRange = true },
                     colors = ButtonDefaults.buttonColors(containerColor = DoneGreen),
                     modifier = Modifier.fillMaxWidth().height(72.dp),
                 ) { Text("Start/Continue", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
@@ -93,6 +112,75 @@ fun ShiftPrompt(
             }
         },
         confirmButton = {},
+    )
+}
+
+/** 1.21: the light blue of the "Charge here" line. */
+val ChargeBlue = Color(0xFF4FC3F7)
+
+/**
+ * 1.21: "What's your estimated range?" after Start/Continue. Number pad up straight away; Skip keeps
+ * today's earlier range (or none). The typed km is the reference for the "Charge here" line.
+ */
+@Composable
+private fun RangePrompt(onDone: (Int) -> Unit, onBack: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val km = RangePlan.parseKm(text)
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    AlertDialog(
+        onDismissRequest = onBack,
+        properties = DialogProperties(dismissOnClickOutside = false),
+        title = { Text("What's your estimated range?", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("The km left on your dash. Truckie puts a blue \"Charge here\" line in your stops where you'd get down to 30%.")
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { v -> text = v.filter { it.isDigit() }.take(4) },
+                    singleLine = true,
+                    suffix = { Text("km") },
+                    textStyle = MaterialTheme.typography.headlineMedium,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { km?.let(onDone) }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+                Button(
+                    onClick = { km?.let(onDone) },
+                    enabled = km != null,
+                    colors = ButtonDefaults.buttonColors(containerColor = DoneGreen),
+                    modifier = Modifier.fillMaxWidth().height(64.dp),
+                ) { Text("Let's ride!", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Skip") }
+            }
+        },
+        confirmButton = {},
+    )
+}
+
+/**
+ * 1.21: the thick light-blue dotted "Charge here" line in the to-do list. [afterIndex] -1 means it sits
+ * above the next stop: already under 30%, charge now.
+ */
+@Composable
+fun ChargeHereLine(kmLeft: Double, now: Boolean) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        DottedLine()
+        Text(
+            (if (now) "⚡ Charge now · " else "⚡ Charge here · ") + RangePlan.kmText(kmLeft),
+            color = Color(0xFF0277BD), fontWeight = FontWeight.Bold, fontSize = 16.sp,
+            modifier = Modifier.padding(vertical = 4.dp),
+        )
+        DottedLine()
+    }
+}
+
+@Composable
+private fun DottedLine() = Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+    drawLine(
+        ChargeBlue, Offset(0f, size.height / 2), Offset(size.width, size.height / 2),
+        strokeWidth = size.height, cap = StrokeCap.Round,
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(1f, size.height * 2.2f)),
     )
 }
 

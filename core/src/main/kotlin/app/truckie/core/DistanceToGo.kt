@@ -22,15 +22,6 @@ object DistanceToGo {
         return res.routes.firstOrNull()?.distance ?: error("OSRM sent no route")
     }
 
-    /**
-     * 1.20.3 (Aurora, EV range planning): the km to do shown is 10% more than the route, road or
-     * offline, because real driving (detours, missed turns, parking) runs a bit over the route and a
-     * reserve at day's end matters more than a tight number. Drive time is not padded by this.
-     */
-    const val BUFFER = 1.10
-
-    fun withBuffer(meters: Double): Double = meters * BUFFER
-
     /** Offline estimate: each leg's straight line times 1.3 (roads wind), the same factor Optimize uses. */
     fun straightLineMeters(points: List<LatLng>): Double =
         points.zipWithNext { a, b -> Geo.haversineMeters(a, b) * 1.3 }.sum()

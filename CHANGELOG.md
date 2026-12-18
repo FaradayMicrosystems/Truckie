@@ -5,6 +5,11 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.21.1 — 2026-12-18
+
+- **No more 10% buffer.** "Km to do" is back to the plain route distance (1.20.3's +10% is gone),
+  and the "Charge here" line uses plain road km too. The 30% dotted line stays as the only warning.
+
 ## v1.21 — 2026-12-18
 
 - **EV range and a "Charge here" line.** Tapping Start/Continue in the shift pop-up now asks

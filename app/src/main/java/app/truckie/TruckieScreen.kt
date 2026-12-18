@@ -14,6 +14,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.VerticalDivider
+import app.truckie.core.PaneSplit
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -165,18 +172,21 @@ fun TruckieScreen(
         }
     }
 
-    // 1.17.3: the map takes over Truckie's whole window (its half in split screen). Its own slim
-    // top bar, with the ✕, stands in for the title bar and tabs, so the way out is always on show.
-    if (showMap) StopsMapPanel(
-        state.stops.open,
-        onClose = { showMap = false },
-        navigate = { showMap = false; navigate(it) },
-        modifier = Modifier.fillMaxSize(),
-        stats = if (state.shiftOn) {
-            { ShiftStatsCompact(state.stops.open.size, state.driveMsToGo, state.driveMeasuredAt, state.clockMs) }
-        } else null,
-    ) else Scaffold(
-        modifier = Modifier.nestedScroll(barScroll.nestedScrollConnection),
+    var confirmEndShift by remember { mutableStateOf(false) }
+    val mapStats: (@Composable () -> Unit)? = if (state.shiftOn) {
+        { ShiftStatsCompact(state.stops.open.size, state.driveMsToGo, state.driveMeasuredAt, state.clockMs) }
+    } else null
+
+    // 1.22: when the window has room for two phone columns (landscape, a square or wide split-screen
+    // window, a tablet), the stops stay pinned on the left and the live map fills the right. A tablet
+    // using the whole screen gives the map two thirds. Switches live as the window is resized.
+    val config = LocalConfiguration.current
+    val tabletFullScreen = config.smallestScreenWidthDp >= PaneSplit.TWO_PANE_DP && context.findActivity()?.isInMultiWindowMode != true
+    val stopsWidthDp = PaneSplit.stopsWidthDp(config.screenWidthDp, tabletFullScreen)
+    LaunchedEffect(stopsWidthDp != null) { if (stopsWidthDp != null) showMap = false }
+
+    val stopsPane: @Composable (Modifier, Boolean) -> Unit = { paneModifier, mapBeside -> Scaffold(
+        modifier = paneModifier.nestedScroll(barScroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 title = { Text("Truckie") },
@@ -186,8 +196,8 @@ fun TruckieScreen(
                     titleContentColor = Color.White, actionIconContentColor = Color.White,
                 ),
                 actions = {
-                    // v0.13.0: every stop on a map, pickups yellow, drop-offs blue.
-                    TextButton(onClick = { showMap = true }) {
+                    // v0.13.0: every stop on a map, pickups yellow, drop-offs blue. (1.22: not needed when the map is already beside the list.)
+                    if (!mapBeside) TextButton(onClick = { showMap = true }) {
                         Text("Map", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                     if (Features.OPTIMIZE) {
@@ -270,7 +280,7 @@ fun TruckieScreen(
                             DropdownMenuItem(text = { Text("Day summary") }, onClick = { menuOpen = false; vm.openSummary() })
                             DropdownMenuItem(
                                 text = { Text(if (state.shiftOn) "End shift" else "Start/Continue shift") },
-                                onClick = { menuOpen = false; if (state.shiftOn) vm.endShift() else vm.startContinue() },
+                                onClick = { menuOpen = false; if (state.shiftOn) confirmEndShift = true else vm.startContinue() },
                             )
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text("Undo optimize (order added)") }, onClick = { vm.undoOptimize(); menuOpen = false })
@@ -408,6 +418,36 @@ fun TruckieScreen(
           }
         }
       }
+    } }
+
+    when {
+        stopsWidthDp != null -> Row(Modifier.fillMaxSize()) {
+            // Each side only pads for the system bars and cutouts on its own edge.
+            stopsPane(
+                Modifier.width(stopsWidthDp.dp).fillMaxHeight()
+                    .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.End)),
+                true,
+            )
+            VerticalDivider(color = Navy)
+            StopsMapPanel(
+                state.stops.open,
+                onClose = null,
+                navigate = navigate,
+                modifier = Modifier.weight(1f).fillMaxHeight()
+                    .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)),
+                stats = mapStats,
+            )
+        }
+        // 1.17.3: the map takes over Truckie's whole window (its half in split screen). Its own slim
+        // top bar, with the ✕, stands in for the title bar and tabs, so the way out is always on show.
+        showMap -> StopsMapPanel(
+            state.stops.open,
+            onClose = { showMap = false },
+            navigate = { showMap = false; navigate(it) },
+            modifier = Modifier.fillMaxSize(),
+            stats = mapStats,
+        )
+        else -> stopsPane(Modifier, false)
     }
 
     if (showSplitGuide) SplitScreenGuide(onClose = { showSplitGuide = false })
@@ -428,7 +468,7 @@ fun TruckieScreen(
     }
     // 1.16: drawn after the other launch pop-ups so it sits on top.
     if (state.shiftPrompt) ShiftPrompt(
-        state.shiftOn, onStartContinue = startContinue, onEndShift = vm::endShift, onSummary = vm::openSummary,
+        state.shiftOn, onStartContinue = startContinue, onEndShift = { confirmEndShift = true }, onSummary = vm::openSummary,
         onDismiss = vm::startContinue, onRange = vm::setRange,
     )
     if (state.showSummary) DaySummaryDialog(onClose = vm::closeSummary)
@@ -486,6 +526,21 @@ fun TruckieScreen(
                 }
             },
             dismissButton = { TextButton(onClick = vm::cancelCsvImport) { Text("Cancel") } },
+        )
+    }
+    // 1.22: End shift asks first, so a stray tap mid-day can be backed out of. The GPS log is kept either way.
+    if (confirmEndShift) {
+        AlertDialog(
+            onDismissRequest = { confirmEndShift = false },
+            title = { Text("End shift. Clear all stops?") },
+            text = { Text("Yes: end the shift and clear every stop for a fresh start.\nNo: end the shift and keep the stops.\nCancel: keep the shift going.") },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = { confirmEndShift = false; vm.endShift(); vm.clearAll() }) { Text("Yes") }
+                    TextButton(onClick = { confirmEndShift = false; vm.endShift() }) { Text("No") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmEndShift = false }) { Text("Cancel") } },
         )
     }
     if (confirmClear) {
@@ -770,23 +825,24 @@ private fun OpenStopRow(number: Int, stop: Stop, vm: MainViewModel, navigate: (S
     val context = LocalContext.current
     Box {
         Row(
-            Modifier.fillMaxWidth().then(dragModifier).clickable { menu = true }.padding(horizontal = 12.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().then(dragModifier).clickable { menu = true }.padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Numbered badge: navy for deliveries, amber for pickups, so pickups stand out down the list.
             val pickup = stop.type == StopType.PICKUP
             Box(
-                Modifier.size(32.dp).background(if (pickup) Amber else Navy, CircleShape),
+                Modifier.size(28.dp).background(if (pickup) Amber else Navy, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("$number", color = if (pickup) Color.Black else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("$number", color = if (pickup) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.weight(1f)) {
                 Text(
                     stop.address,
-                    fontSize = 17.sp,
-                    lineHeight = 21.sp,
+                    // 1.22: a notch smaller (was 17 sp) so more of the run fits on screen.
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
                     fontWeight = if (number == 1) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -968,4 +1024,14 @@ private fun SplitScreenGuide(onClose: () -> Unit) {
             }
         },
     )
+}
+
+/** The Activity behind a Compose context (it may be wrapped, e.g. by a theme). */
+private fun android.content.Context.findActivity(): android.app.Activity? {
+    var c: android.content.Context? = this
+    while (c is android.content.ContextWrapper) {
+        if (c is android.app.Activity) return c
+        c = c.baseContext
+    }
+    return null
 }

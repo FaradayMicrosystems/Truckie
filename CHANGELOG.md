@@ -5,6 +5,20 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.22 — 2026-12-18
+
+- **Map beside the stops on wide screens.** When Truckie's window has room for two phone-width
+  columns (phone turned sideways, a square or wide split-screen window, a tablet), the stops list
+  stays pinned on the left and the live map fills the right half. On a tablet using the whole
+  screen the map gets two thirds; the stops third never gets narrower than a phone, so the
+  next-stop card reads the same. Switches live as the window is resized. Phone portrait is
+  unchanged (map behind the Map button).
+- **End shift asks first: "Clear all stops?"** Yes ends the shift and clears the stops, No ends the
+  shift and keeps them, Cancel keeps the shift going (a stray tap mid-day is harmless). The GPS log
+  and Work history are kept either way.
+- **Stop list a notch smaller.** Addresses 15 sp (was 17), slimmer rows and number badges, so more
+  of the run fits on screen. The next-stop card is unchanged.
+
 ## v1.21.1 — 2026-12-18
 
 - **Km to do fixed: it was far too high on city runs.** The road route behind "km to do" wasn't

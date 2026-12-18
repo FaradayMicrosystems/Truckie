@@ -299,18 +299,21 @@ private fun rememberTodayLog(): DayLog? {
 
 /**
  * 1.20.2: "1:06 left" = driving time to go + 15 min per stop still to do. No clock time (Aurora saw
- * 1.19-1.20.1's "Done ~2:15 pm" wrong three times). Null with nothing to do or nothing measured yet.
+ * 1.19-1.20.1's "Done ~2:15 pm" wrong three times). It counts down live: the time since the road
+ * time was fetched is taken off the drive part (the route is fetched again every minute once you've
+ * moved 300 m). Null with nothing to do or nothing measured yet.
  */
-private fun timeLeftText(openStops: Int, driveMsToGo: Long?): String? {
+private fun timeLeftText(openStops: Int, driveMsToGo: Long?, measuredAt: Long, clockMs: Long): String? {
     if (openStops <= 0 || driveMsToGo == null) return null
-    return Eta.text(Eta.leftMs(driveMsToGo, openStops))
+    val now = maxOf(clockMs, System.currentTimeMillis())
+    return Eta.text(Eta.leftMs(Eta.driveLeftMs(driveMsToGo, measuredAt, now), openStops))
 }
 
 /** 1.18: small lower-left readout while a shift is on: today's km, drive time and stop time; 1.19 adds the finish time (1.20.2: time left). */
 @Composable
-fun ShiftStatsBadge(openStops: Int, driveMsToGo: Long?, modifier: Modifier = Modifier) {
+fun ShiftStatsBadge(openStops: Int, driveMsToGo: Long?, measuredAt: Long, clockMs: Long, modifier: Modifier = Modifier) {
     val d = rememberTodayLog()
-    val finish = timeLeftText(openStops, driveMsToGo)
+    val finish = timeLeftText(openStops, driveMsToGo, measuredAt, clockMs)
     if (d == null) return
     Column(
         modifier.background(Color(0xCC1B1B1B), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -324,9 +327,9 @@ fun ShiftStatsBadge(openStops: Int, driveMsToGo: Long?, modifier: Modifier = Mod
 
 /** 1.19: the same readout, smaller and right-aligned, for the upper right of the map's navy bar. */
 @Composable
-fun ShiftStatsCompact(openStops: Int, driveMsToGo: Long?, modifier: Modifier = Modifier) {
+fun ShiftStatsCompact(openStops: Int, driveMsToGo: Long?, measuredAt: Long, clockMs: Long, modifier: Modifier = Modifier) {
     val d = rememberTodayLog()
-    val finish = timeLeftText(openStops, driveMsToGo)
+    val finish = timeLeftText(openStops, driveMsToGo, measuredAt, clockMs)
     if (d == null) return
     Column(modifier, horizontalAlignment = Alignment.End) {
         SmallStat(TripText.km(d.metres))

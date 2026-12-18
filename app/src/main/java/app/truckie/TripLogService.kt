@@ -134,6 +134,7 @@ class TripLogService : Service(), LocationListener {
 
     override fun onLocationChanged(location: Location) {
         val now = System.currentTimeMillis()
+        Arrivals.lastFixAt.value = now // 1.20.2: the time left redraws on every fix
         val fix = Fix(
             at = LatLng(location.latitude, location.longitude),
             timeMillis = now,

@@ -173,7 +173,7 @@ fun TruckieScreen(
         navigate = { showMap = false; navigate(it) },
         modifier = Modifier.fillMaxSize(),
         stats = if (state.shiftOn) {
-            { ShiftStatsCompact(state.stops.open.size, state.driveMsToGo) }
+            { ShiftStatsCompact(state.stops.open.size, state.driveMsToGo, state.driveMeasuredAt, state.clockMs) }
         } else null,
     ) else Scaffold(
         modifier = Modifier.nestedScroll(barScroll.nestedScrollConnection),
@@ -399,7 +399,7 @@ fun TruckieScreen(
         // 1.18: today's km, drive time and stop time from the shift log, under the GPS badge (1.19: plus finish time).
         if (showBadges) Column(Modifier.align(Alignment.BottomStart).onSizeChanged { badgesHeight = it.height }.padding(12.dp)) {
             if (state.arrivalRunning) GpsBadge(state.arrival)
-            if (state.shiftOn) ShiftStatsBadge(state.stops.open.size, state.driveMsToGo, Modifier.padding(top = 6.dp))
+            if (state.shiftOn) ShiftStatsBadge(state.stops.open.size, state.driveMsToGo, state.driveMeasuredAt, state.clockMs, Modifier.padding(top = 6.dp))
         }
           }
         }

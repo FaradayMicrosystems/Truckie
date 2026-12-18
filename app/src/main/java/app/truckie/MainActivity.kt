@@ -226,6 +226,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        vm.tickClock() // 1.20.2: the time left is right the moment Truckie is back on screen
         Arrivals.phoneVisible = true
         Arrivals.inMultiWindow = isInMultiWindowMode
         vm.refreshArrivalSettings()

@@ -18,6 +18,13 @@ class EtaTest {
         assertEquals(0L, Eta.leftMs(-5_000L, -1))
     }
 
+    @Test fun driveCountsDownBetweenFetches() {
+        val t0 = 1_000_000L
+        assertEquals(20 * 60_000L, Eta.driveLeftMs(30 * 60_000L, t0, t0 + 10 * 60_000L))
+        assertEquals(0L, Eta.driveLeftMs(30 * 60_000L, t0, t0 + 45 * 60_000L))
+        assertEquals(30 * 60_000L, Eta.driveLeftMs(30 * 60_000L, t0, t0 - 5_000L)) // clock went back: no change
+    }
+
     @Test fun textIsHoursAndMinutesLeftRoundedUp() {
         assertEquals("1:05 left", Eta.text(64 * 60_000L + 30_000L))
         assertEquals("0:15 left", Eta.text(15 * 60_000L))

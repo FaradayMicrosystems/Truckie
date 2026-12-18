@@ -159,6 +159,7 @@ class ArrivalService : Service(), LocationListener {
     }
 
     override fun onLocationChanged(location: Location) {
+        Arrivals.lastFixAt.value = System.currentTimeMillis() // 1.20.2: the time left redraws on every fix
         val fix = Fix(
             at = LatLng(location.latitude, location.longitude),
             timeMillis = location.elapsedRealtimeNanos / 1_000_000,

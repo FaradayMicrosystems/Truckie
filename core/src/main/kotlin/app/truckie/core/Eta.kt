@@ -20,6 +20,10 @@ object Eta {
     /** Driving time guess from a distance alone (offline). */
     fun offlineDriveMs(meters: Double): Long = (meters / (OFFLINE_KMH / 3.6) * 1000).toLong()
 
+    /** 1.20.2: drive time measured at [measuredAt], less the time driven since, down to 0 (until the next fetch). */
+    fun driveLeftMs(driveMs: Long, measuredAt: Long, nowMs: Long): Long =
+        (driveMs - (nowMs - measuredAt).coerceAtLeast(0)).coerceAtLeast(0)
+
     /** Drive time to go plus 15 min for each open stop. Never negative. */
     fun leftMs(driveMs: Long, openStops: Int): Long =
         driveMs.coerceAtLeast(0) + openStops.coerceAtLeast(0) * STOP_MS

@@ -18,6 +18,9 @@ object Arrivals {
     /** True while ArrivalService is running. */
     val running = MutableStateFlow(false)
 
+    /** 1.20.2: time of the latest GPS fix from either GPS service; the time left redraws on each one. */
+    val lastFixAt = MutableStateFlow(0L)
+
     private val _completed = MutableSharedFlow<Long>(extraBufferCapacity = 4)
     /** Ids of stops just auto-completed. Whoever is on screen (phone or car) shows "Navigate to next stop?". */
     val completed: SharedFlow<Long> = _completed.asSharedFlow()

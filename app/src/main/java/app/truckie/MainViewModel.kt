@@ -94,7 +94,9 @@ data class UiState(
     val distanceToGo: String? = null,
     /** 1.19: driving time left through every to-do stop (OSRM time stretched for a van, or a 40 km/h guess offline). */
     val driveMsToGo: Long? = null,
-    /** 1.20.1: the phone's clock, moved on every 30 s and whenever Truckie comes back on screen, for the finish time. */
+    /** 1.20.2: when [driveMsToGo] was worked out; the time since then is taken off it, so "left" counts down live. */
+    val driveMeasuredAt: Long = 0,
+    /** 1.20.2: the phone's clock, moved on every 15 s and when Truckie comes back on screen, so the countdown ticks. */
     val clockMs: Long = System.currentTimeMillis(),
     /** 1.15b: a CSV that was opened and is waiting for "Replace to-do list" / "Add to end". */
     val csvImport: CsvImport? = null,
@@ -121,12 +123,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
     val state: StateFlow<UiState> = _state
 
-    /** 1.20.1: read the phone's clock again now (Truckie came back on screen). */
+    /** 1.20.2: read the phone's clock again now, so the time left ticks down. */
     fun tickClock() = _state.update { it.copy(clockMs = System.currentTimeMillis()) }
 
     init {
-        // 1.20.1: the finish time's clock lives here, not in the screen, so it keeps moving on its own.
-        viewModelScope.launch { while (true) { tickClock(); delay(30_000) } }
+        // 1.20.2: the time left redraws on every GPS fix (about every 5 s on shift), and every 15 s regardless.
+        viewModelScope.launch { while (true) { tickClock(); delay(15_000) } }
+        viewModelScope.launch { Arrivals.lastFixAt.collect { if (it > 0) tickClock() } }
         // Changes made from the Android Auto screen show up here.
         viewModelScope.launch { repo.stops.collect { l -> _state.update { it.copy(stops = l) } } }
         // 1.16: last stop done, or the list cleared: ask Start/Continue or End shift.
@@ -160,13 +163,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             // Distance to go: work it out again when the to-do stops or their order change (after a
-            // short pause, so a drag doesn't fire a request per slot), and every 90 s while driving.
+            // short pause, so a drag doesn't fire a request per slot), and every 60 s while driving
+            // (1.20.2: was 90 s; a new road time is only fetched after moving 300 m+).
             repo.stops.map { l -> l.open.map { it.location } }.distinctUntilChanged().collectLatest { points ->
                 if (points.isEmpty()) { _state.update { it.copy(distanceToGo = null, driveMsToGo = null) }; return@collectLatest }
                 delay(1_500)
                 while (true) {
                     refreshDistanceToGo(points)
-                    delay(90_000)
+                    delay(60_000)
                 }
             }
         }
@@ -253,7 +257,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Instant estimate first, so the label never sits empty while OSRM thinks.
         val straight = DistanceToGo.straightLineMeters(route)
         if (_state.value.distanceToGo == null) {
-            _state.update { it.copy(distanceToGo = DistanceToGo.label(straight, estimate = true), driveMsToGo = Eta.offlineDriveMs(straight)) }
+            _state.update { it.copy(distanceToGo = DistanceToGo.label(straight, estimate = true), driveMsToGo = Eta.offlineDriveMs(straight), driveMeasuredAt = System.currentTimeMillis()) }
         }
         val road = try {
             DistanceToGo.parseRoute(Http.get(DistanceToGo.routeUrl(route)))
@@ -266,7 +270,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         else DistanceToGo.label(straight, estimate = true)
         val drive = if (road != null) Eta.driveMs(road.seconds) else Eta.offlineDriveMs(straight)
         if (road != null) { lastStops = stops; lastHere = here }
-        _state.update { it.copy(distanceToGo = text, driveMsToGo = drive) }
+        _state.update { it.copy(distanceToGo = text, driveMsToGo = drive, driveMeasuredAt = System.currentTimeMillis()) }
     }
 
     private fun change(f: (StopList) -> StopList) {

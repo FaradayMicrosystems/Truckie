@@ -298,28 +298,22 @@ private fun rememberTodayLog(): DayLog? {
 }
 
 /**
- * 1.19: when the run should be finished: driving time left plus time at each stop still to do
- * (1.19.2: 10 min each until 3 are done today, then today's average).
- *
- * 1.20.1: Aurora still saw a past time ("Done ~12:04 pm" at 13:09). The clock now comes from the
- * ViewModel ([UiState.clockMs], ticked every 30 s and on every return to Truckie) and the larger of
- * that and the real clock is used; [Eta.text] never prints a time before now and adds the time left
- * ("Done ~2:15 pm · 1:06 left"), formatted in the phone's current time zone.
+ * 1.20.2: "1:06 left" = driving time to go + 15 min per stop still to do. No clock time (Aurora saw
+ * 1.19-1.20.1's "Done ~2:15 pm" wrong three times). It counts down live: the time since the road
+ * time was fetched is taken off the drive part (the route is fetched again every minute once you've
+ * moved 300 m). Null with nothing to do or nothing measured yet.
  */
-@Composable
-private fun rememberFinishText(day: DayLog?, openStops: Int, driveMsToGo: Long?, clockMs: Long): String? {
+private fun timeLeftText(openStops: Int, driveMsToGo: Long?, measuredAt: Long, clockMs: Long): String? {
     if (openStops <= 0 || driveMsToGo == null) return null
     val now = maxOf(clockMs, System.currentTimeMillis())
-    val perStop = Eta.perStopMs(day?.stoppedMs ?: 0, day?.stopsDone ?: 0)
-    val finish = Eta.finishAt(now, driveMsToGo, openStops, perStop)
-    return Eta.text(finish, now, java.util.TimeZone.getDefault().toZoneId(), java.util.Locale.getDefault())
+    return Eta.text(Eta.leftMs(Eta.driveLeftMs(driveMsToGo, measuredAt, now), openStops))
 }
 
-/** 1.18: small lower-left readout while a shift is on: today's km, drive time and stop time; 1.19 adds the finish time. */
+/** 1.18: small lower-left readout while a shift is on: today's km, drive time and stop time; 1.19 adds the finish time (1.20.2: time left). */
 @Composable
-fun ShiftStatsBadge(openStops: Int, driveMsToGo: Long?, clockMs: Long, modifier: Modifier = Modifier) {
+fun ShiftStatsBadge(openStops: Int, driveMsToGo: Long?, measuredAt: Long, clockMs: Long, modifier: Modifier = Modifier) {
     val d = rememberTodayLog()
-    val finish = rememberFinishText(d, openStops, driveMsToGo, clockMs)
+    val finish = timeLeftText(openStops, driveMsToGo, measuredAt, clockMs)
     if (d == null) return
     Column(
         modifier.background(Color(0xCC1B1B1B), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -333,9 +327,9 @@ fun ShiftStatsBadge(openStops: Int, driveMsToGo: Long?, clockMs: Long, modifier:
 
 /** 1.19: the same readout, smaller and right-aligned, for the upper right of the map's navy bar. */
 @Composable
-fun ShiftStatsCompact(openStops: Int, driveMsToGo: Long?, clockMs: Long, modifier: Modifier = Modifier) {
+fun ShiftStatsCompact(openStops: Int, driveMsToGo: Long?, measuredAt: Long, clockMs: Long, modifier: Modifier = Modifier) {
     val d = rememberTodayLog()
-    val finish = rememberFinishText(d, openStops, driveMsToGo, clockMs)
+    val finish = timeLeftText(openStops, driveMsToGo, measuredAt, clockMs)
     if (d == null) return
     Column(modifier, horizontalAlignment = Alignment.End) {
         SmallStat(TripText.km(d.metres))

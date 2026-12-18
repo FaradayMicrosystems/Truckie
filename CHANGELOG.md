@@ -5,6 +5,17 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.20.2 — 2026-12-18
+
+- **Time left instead of a finish time.** The shift readout (main screen and map bar) now shows
+  just "1:06 left": driving time to go by road (plus 15% for the van) plus a flat 15 minutes for
+  each stop still to do. The clock-time "Done ~2:15 pm" is gone, and so is the switch to today's
+  average per stop.
+- **It counts down as you drive.** Before, it only changed when a stop was ticked off. Now the time
+  since the road time was worked out comes off the drive part, redrawn on every GPS update (about
+  every 5 seconds on shift, and at least every 15 seconds), and the road time is fetched again every
+  minute once you've moved 300 m (no more often, so the free route server doesn't block Truckie).
+
 ## v1.20.1 — 2026-12-18
 
 - **Finish time can't show a time in the past any more, and shows the time left.** It reads like

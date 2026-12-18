@@ -196,7 +196,7 @@ fun WorkHistoryTab() {
     val open = remember { mutableStateMapOf<String, Boolean>() }
     val changed by TripLogDb.changed.collectAsState()
     LaunchedEffect(changed) {
-        days = withContext(Dispatchers.IO) { WorkHistory.byDate(db.allShifts(), db.doneByDate()) }
+        days = withContext(Dispatchers.IO) { WorkHistory.byDate(db.allShifts(), db.doneByDate(), db.deliveriesByDate(), db.dropsSince()) }
     }
     val list = days
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -237,6 +237,19 @@ fun WorkHistoryTab() {
                         Text("${clock(s.start)} to ${s.end?.let { clock(it) } ?: "now (on)"}", Modifier.weight(1f))
                         Text(TripText.km(s.metres), fontWeight = FontWeight.Bold)
                     }
+                }
+            }
+            if (expanded) item(key = "drops-${d.date}") {
+                val now = System.currentTimeMillis()
+                // 1.20: deliveries counted from the drops table. Days before 1.20 only have stops ticked
+                // off (pickups included), so those show that count instead, labelled as such.
+                val label = if (d.deliveries != null) "Deliveries" else "Stops done (before 1.20)"
+                val shiftMs = d.shiftMs(now)
+                val perHour = d.perHour(now)
+                Column(Modifier.fillMaxWidth().padding(start = 40.dp, end = 16.dp, top = 2.dp, bottom = 10.dp)) {
+                    if (shiftMs > 0) Line("Time on shift", hm(shiftMs))
+                    Line(label, d.dropsShown.toString())
+                    Line("Per hour", perHour?.let { "%.1f".format(it) } ?: "–")
                 }
             }
             item(key = "line-${d.date}") { HorizontalDivider() }

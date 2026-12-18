@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import app.truckie.core.DayLog
 import app.truckie.core.Stop
+import app.truckie.core.StopType
 import app.truckie.core.TripStep
 import app.truckie.core.WorkShift
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,9 +19,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *  - done:  each stop ticked off, logged as it happens (address copied in), so deleting the stop keeps it;
  *  - shifts: one row per shift, from Start/Continue to End shift. End shift only closes the open row,
  *    it never overwrites or deletes: an accidental End shift just means two rows that add up.
+ *  - drops (1.20): each stop ticked off with its type (delivery or pickup), so Work history can count
+ *    deliveries per day. Added by the v1 -> v2 upgrade with CREATE TABLE IF NOT EXISTS only: the upgrade
+ *    never drops, changes or rewrites the tables above, so every day already logged stays as it was.
  * Every reading is written straight away: there is nothing to "save" and nothing lost if Truckie is killed.
  */
-class TripLogDb private constructor(context: Context) : SQLiteOpenHelper(context, "triplog.db", null, 1) {
+class TripLogDb private constructor(context: Context) : SQLiteOpenHelper(context, "triplog.db", null, 2) {
 
     companion object {
         private const val KEEP_TRACK_DAYS = 90L
@@ -47,9 +51,21 @@ class TripLogDb private constructor(context: Context) : SQLiteOpenHelper(context
                 "metres REAL NOT NULL DEFAULT 0, driving_ms INTEGER NOT NULL DEFAULT 0, stopped_ms INTEGER NOT NULL DEFAULT 0, stops INTEGER NOT NULL DEFAULT 0)"
         )
         db.execSQL("CREATE INDEX shifts_date ON shifts(date)")
+        createDrops(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    /** Only ever ADDS tables. Nothing here may drop, alter or delete what an older version saved. */
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createDrops(db)
+    }
+
+    private fun createDrops(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS drops (id INTEGER PRIMARY KEY AUTOINCREMENT, time INTEGER NOT NULL, date TEXT NOT NULL, " +
+                "stop_id INTEGER NOT NULL, type TEXT NOT NULL)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS drops_date ON drops(date)")
+    }
 
     /** Adds one tracker step to its day (and the point to the track). */
     @Synchronized
@@ -128,18 +144,38 @@ class TripLogDb private constructor(context: Context) : SQLiteOpenHelper(context
         "SELECT date, COUNT(*) FROM done GROUP BY date", null
     ).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) } }
 
+    /** 1.20: deliveries ticked off per date, from the drops table (pickups not counted). Read-only. */
+    fun deliveriesByDate(): Map<String, Int> = readableDatabase.rawQuery(
+        "SELECT date, COUNT(*) FROM drops WHERE type = ? GROUP BY date", arrayOf(StopType.DELIVERY.name)
+    ).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) } }
+
+    /** 1.20: the date of the first tick in the drops table, or null if none yet. */
+    fun dropsSince(): String? = readableDatabase.rawQuery("SELECT date FROM drops ORDER BY id LIMIT 1", null)
+        .use { c -> if (c.moveToFirst()) c.getString(0) else null }
+
     @Synchronized
     fun stopDone(stop: Stop, at: Long, date: String) {
-        writableDatabase.insert("done", null, ContentValues().apply {
-            put("time", at); put("date", date); put("stop_id", stop.id); put("address", stop.address)
-        })
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.insert("done", null, ContentValues().apply {
+                put("time", at); put("date", date); put("stop_id", stop.id); put("address", stop.address)
+            })
+            db.insert("drops", null, ContentValues().apply {
+                put("time", at); put("date", date); put("stop_id", stop.id); put("type", stop.type.name)
+            })
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
         changed.value = System.currentTimeMillis()
     }
 
-    /** Undo / put back: forgets the latest tick for that stop. */
+    /** Undo / put back: forgets the latest tick for that stop (in done, and in drops if it was logged there). */
     @Synchronized
     fun stopUndone(stopId: Long) {
         writableDatabase.execSQL("DELETE FROM done WHERE id = (SELECT MAX(id) FROM done WHERE stop_id = ?)", arrayOf<Any>(stopId))
+        writableDatabase.execSQL("DELETE FROM drops WHERE id = (SELECT MAX(id) FROM drops WHERE stop_id = ?)", arrayOf<Any>(stopId))
         changed.value = System.currentTimeMillis()
     }
 

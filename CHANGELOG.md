@@ -5,6 +5,12 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.19.2 — 2026-12-18
+
+- **Finish time counts 10 minutes per stop.** "Done ~3:45 pm" now allows a flat 10 minutes at
+  every stop still to do, instead of today's average (5 minutes until two stops were done). The
+  drive part is unchanged (road time plus 15% for the van).
+
 ## v1.19.1 — 2026-12-18
 
 - **Voice keeps the whole address.** Saying "258 Leitchs Road Brendale" sometimes sent you to the

@@ -288,23 +288,22 @@ private fun rememberTodayLog(): DayLog? {
 
 /**
  * 1.19: "Done ~3:45 pm", when the run should be finished: driving time left plus time at each stop
- * still to do (today's average once 2 are done, else 5 min). Ticks every 30 s. Null with nothing to do
+ * still to do (a flat 10 min each since 1.19.2). Ticks every 30 s. Null with nothing to do
  * or nothing measured yet.
  */
 @Composable
-private fun rememberFinishText(day: DayLog?, openStops: Int, driveMsToGo: Long?): String? {
+private fun rememberFinishText(openStops: Int, driveMsToGo: Long?): String? {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
     if (openStops <= 0 || driveMsToGo == null) return null
-    val perStop = Eta.perStopMs(day?.stoppedMs ?: 0, day?.stopsDone ?: 0)
-    return "Done ~" + clock(Eta.finishAt(now, driveMsToGo, openStops, perStop))
+    return "Done ~" + clock(Eta.finishAt(now, driveMsToGo, openStops))
 }
 
 /** 1.18: small lower-left readout while a shift is on: today's km, drive time and stop time; 1.19 adds the finish time. */
 @Composable
 fun ShiftStatsBadge(openStops: Int, driveMsToGo: Long?, modifier: Modifier = Modifier) {
     val d = rememberTodayLog()
-    val finish = rememberFinishText(d, openStops, driveMsToGo)
+    val finish = rememberFinishText(openStops, driveMsToGo)
     if (d == null) return
     Column(
         modifier.background(Color(0xCC1B1B1B), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -320,7 +319,7 @@ fun ShiftStatsBadge(openStops: Int, driveMsToGo: Long?, modifier: Modifier = Mod
 @Composable
 fun ShiftStatsCompact(openStops: Int, driveMsToGo: Long?, modifier: Modifier = Modifier) {
     val d = rememberTodayLog()
-    val finish = rememberFinishText(d, openStops, driveMsToGo)
+    val finish = rememberFinishText(openStops, driveMsToGo)
     if (d == null) return
     Column(modifier, horizontalAlignment = Alignment.End) {
         SmallStat(TripText.km(d.metres))

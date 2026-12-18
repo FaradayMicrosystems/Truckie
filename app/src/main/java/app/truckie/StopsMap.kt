@@ -87,7 +87,8 @@ private const val HERE_ORANGE = 0xFFFF6D00.toInt()
 @Composable
 fun StopsMapPanel(
     stops: List<Stop>,
-    onClose: () -> Unit,
+    /** Null when the map sits beside the list (1.22): then there is no ✕ and Back isn't taken. */
+    onClose: (() -> Unit)?,
     navigate: (Stop) -> Unit = {},
     modifier: Modifier = Modifier,
     // 1.19: the shift readout (km, drive, stop time, finish time) in the bar's upper right.
@@ -96,7 +97,7 @@ fun StopsMapPanel(
     // 1.17.3: fills Truckie's whole window in place of the title bar and tabs. Its own navy top bar
     // (✕, title, legend) sits below the status bar and the map is clipped under it, so the ✕ is
     // never covered. Back closes it too.
-    BackHandler(onBack = onClose)
+    if (onClose != null) BackHandler(onBack = onClose)
     Box(modifier.clipToBounds()) {
         Surface(Modifier.fillMaxSize()) {
             val here = rememberHere()
@@ -124,11 +125,11 @@ fun StopsMapPanel(
                     // v0.14.0: a round ✕ in the upper left, then the title; the legend gets its own line so
                     // nothing is squashed or pushed off screen in a narrow split-screen half.
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 2.dp),
+                        Modifier.fillMaxWidth().padding(start = if (onClose != null) 8.dp else 12.dp, end = 12.dp, top = 6.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        CloseX(onClose)
+                        if (onClose != null) CloseX(onClose)
                         Text(
                             "Map · ${stops.size} to go", Modifier.weight(1f),
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White,

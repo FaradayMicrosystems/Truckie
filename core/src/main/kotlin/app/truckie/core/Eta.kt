@@ -29,7 +29,21 @@ object Eta {
     /** Driving time guess from a distance alone (offline). */
     fun offlineDriveMs(meters: Double): Long = (meters / (OFFLINE_KMH / 3.6) * 1000).toLong()
 
-    /** Wall-clock time the run should be done. */
+    /** Wall-clock time the run should be done. Never earlier than [nowMs] (1.20.1). */
     fun finishAt(nowMs: Long, driveMs: Long, openStops: Int, perStopMs: Long): Long =
-        nowMs + driveMs + openStops * perStopMs
+        nowMs + driveMs.coerceAtLeast(0) + openStops.coerceAtLeast(0) * perStopMs.coerceAtLeast(0)
+
+    /**
+     * 1.20.1: "Done ~2:15 pm · 1:06 left". The clock time is in [zone] (the phone's own); the time left
+     * is printed too, so a wrong clock time is obvious at a glance. A finish time before [nowMs]
+     * (which should never happen) is shown as now, never as a time in the past.
+     */
+    fun text(finishAtMs: Long, nowMs: Long, zone: java.time.ZoneId, locale: java.util.Locale): String {
+        val at = maxOf(finishAtMs, nowMs)
+        val clock = java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
+            .withLocale(locale)
+            .format(java.time.Instant.ofEpochMilli(at).atZone(zone))
+        val leftMin = (at - nowMs + 59_999) / 60_000 // round up: overestimate, never under
+        return "Done ~$clock · %d:%02d left".format(leftMin / 60, leftMin % 60)
+    }
 }

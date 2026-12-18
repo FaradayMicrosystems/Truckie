@@ -20,11 +20,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,9 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,7 +47,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -304,37 +298,28 @@ private fun rememberTodayLog(): DayLog? {
 }
 
 /**
- * 1.19: "Done ~3:45 pm", when the run should be finished: driving time left plus time at each stop
- * still to do (1.19.2: 10 min each until 3 are done today, then today's average). Null with nothing
- * to do or nothing measured yet.
+ * 1.19: when the run should be finished: driving time left plus time at each stop still to do
+ * (1.19.2: 10 min each until 3 are done today, then today's average).
  *
- * 1.19.2 fix: Aurora saw "Done ~11:12 am" at 12:34 pm. The clock came from a remembered value that
- * only a 30 s timer moved on; when that timer stalled (Truckie behind Maps, screen off), every redraw
- * kept the old time, so the finish time slid into the past as stops were ticked off. Now the real
- * clock is read on every redraw, the timer only forces a redraw, and coming back to Truckie
- * (resume) forces one too.
+ * 1.20.1: Aurora still saw a past time ("Done ~12:04 pm" at 13:09). The clock now comes from the
+ * ViewModel ([UiState.clockMs], ticked every 30 s and on every return to Truckie) and the larger of
+ * that and the real clock is used; [Eta.text] never prints a time before now and adds the time left
+ * ("Done ~2:15 pm · 1:06 left"), formatted in the phone's current time zone.
  */
 @Composable
-private fun rememberFinishText(day: DayLog?, openStops: Int, driveMsToGo: Long?): String? {
-    var tick by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) { while (true) { delay(30_000); tick++ } }
-    val owner = LocalLifecycleOwner.current
-    DisposableEffect(owner) {
-        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME || e == Lifecycle.Event.ON_START) tick++ }
-        owner.lifecycle.addObserver(obs)
-        onDispose { owner.lifecycle.removeObserver(obs) }
-    }
-    if (tick < 0) return null // reading tick lets the timer and resume redraw this
+private fun rememberFinishText(day: DayLog?, openStops: Int, driveMsToGo: Long?, clockMs: Long): String? {
     if (openStops <= 0 || driveMsToGo == null) return null
+    val now = maxOf(clockMs, System.currentTimeMillis())
     val perStop = Eta.perStopMs(day?.stoppedMs ?: 0, day?.stopsDone ?: 0)
-    return "Done ~" + clock(Eta.finishAt(System.currentTimeMillis(), driveMsToGo, openStops, perStop))
+    val finish = Eta.finishAt(now, driveMsToGo, openStops, perStop)
+    return Eta.text(finish, now, java.util.TimeZone.getDefault().toZoneId(), java.util.Locale.getDefault())
 }
 
 /** 1.18: small lower-left readout while a shift is on: today's km, drive time and stop time; 1.19 adds the finish time. */
 @Composable
-fun ShiftStatsBadge(openStops: Int, driveMsToGo: Long?, modifier: Modifier = Modifier) {
+fun ShiftStatsBadge(openStops: Int, driveMsToGo: Long?, clockMs: Long, modifier: Modifier = Modifier) {
     val d = rememberTodayLog()
-    val finish = rememberFinishText(d, openStops, driveMsToGo)
+    val finish = rememberFinishText(d, openStops, driveMsToGo, clockMs)
     if (d == null) return
     Column(
         modifier.background(Color(0xCC1B1B1B), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -348,9 +333,9 @@ fun ShiftStatsBadge(openStops: Int, driveMsToGo: Long?, modifier: Modifier = Mod
 
 /** 1.19: the same readout, smaller and right-aligned, for the upper right of the map's navy bar. */
 @Composable
-fun ShiftStatsCompact(openStops: Int, driveMsToGo: Long?, modifier: Modifier = Modifier) {
+fun ShiftStatsCompact(openStops: Int, driveMsToGo: Long?, clockMs: Long, modifier: Modifier = Modifier) {
     val d = rememberTodayLog()
-    val finish = rememberFinishText(d, openStops, driveMsToGo)
+    val finish = rememberFinishText(d, openStops, driveMsToGo, clockMs)
     if (d == null) return
     Column(modifier, horizontalAlignment = Alignment.End) {
         SmallStat(TripText.km(d.metres))

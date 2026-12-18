@@ -5,6 +5,14 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.20.1 — 2026-12-18
+
+- **Finish time can't show a time in the past any more, and shows the time left.** It reads like
+  "Done ~2:15 pm · 1:06 left". The clock it counts from now lives in the app itself, moves on every
+  30 seconds and every time Truckie comes back on screen, and the phone's real clock is checked
+  again each time it's drawn. If the sum ever came out earlier than now, it shows now instead.
+  A unit test pins the result against a fixed Brisbane clock.
+
 ## v1.20 — 2026-12-18
 
 - **Deliveries per day and per hour in Work history.** Tap a day: under its shifts you now see

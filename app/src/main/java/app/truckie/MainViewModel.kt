@@ -257,7 +257,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Instant estimate first, so the label never sits empty while OSRM thinks.
         val straight = DistanceToGo.straightLineMeters(route)
         if (_state.value.distanceToGo == null) {
-            _state.update { it.copy(distanceToGo = DistanceToGo.label(straight, estimate = true), driveMsToGo = Eta.offlineDriveMs(straight), driveMeasuredAt = System.currentTimeMillis()) }
+            _state.update { it.copy(distanceToGo = DistanceToGo.label(DistanceToGo.withBuffer(straight), estimate = true), driveMsToGo = Eta.offlineDriveMs(straight), driveMeasuredAt = System.currentTimeMillis()) }
         }
         val road = try {
             DistanceToGo.parseRoute(Http.get(DistanceToGo.routeUrl(route)))
@@ -266,8 +266,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } catch (_: Exception) {
             null
         }
-        val text = if (road != null) DistanceToGo.label(road.meters, estimate = false)
-        else DistanceToGo.label(straight, estimate = true)
+        // 1.20.3: +10% on the km to do, for range planning.
+        val text = if (road != null) DistanceToGo.label(DistanceToGo.withBuffer(road.meters), estimate = false)
+        else DistanceToGo.label(DistanceToGo.withBuffer(straight), estimate = true)
         val drive = if (road != null) Eta.driveMs(road.seconds) else Eta.offlineDriveMs(straight)
         if (road != null) { lastStops = stops; lastHere = here }
         _state.update { it.copy(distanceToGo = text, driveMsToGo = drive, driveMeasuredAt = System.currentTimeMillis()) }

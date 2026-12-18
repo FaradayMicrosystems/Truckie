@@ -17,6 +17,15 @@ features, Z fixes and looks). Every change ships straight from `main`. Sections 
   included) and the per-hour from that. On the day you update, only ticks after the update count
   as deliveries.
 
+## v1.19.2 — 2026-12-18
+
+- **Finish time no longer lands in the past.** It could show "Done ~11:12 am" at 12:34 pm: the
+  time it counted from could get stuck while Truckie sat behind Maps or the screen was off. It now
+  reads the real clock every time it updates, and refreshes when you come back to Truckie.
+- **10 minutes per stop to start.** The finish time allows 10 minutes at each stop still to do
+  until 3 stops are done today, then switches to your real average per stop for the day. The
+  drive part is unchanged (road time plus 15% for the van).
+
 ## v1.19.1 — 2026-12-18
 
 - **Voice keeps the whole address.** Saying "258 Leitchs Road Brendale" sometimes sent you to the

@@ -94,6 +94,8 @@ data class UiState(
     val distanceToGo: String? = null,
     /** 1.19: driving time left through every to-do stop (OSRM time stretched for a van, or a 40 km/h guess offline). */
     val driveMsToGo: Long? = null,
+    /** 1.20.1: the phone's clock, moved on every 30 s and whenever Truckie comes back on screen, for the finish time. */
+    val clockMs: Long = System.currentTimeMillis(),
     /** 1.15b: a CSV that was opened and is waiting for "Replace to-do list" / "Add to end". */
     val csvImport: CsvImport? = null,
     /** 1.16: the Start/Continue / End shift pop-up (on opening Truckie, after the last stop, after clearing). */
@@ -119,7 +121,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
     val state: StateFlow<UiState> = _state
 
+    /** 1.20.1: read the phone's clock again now (Truckie came back on screen). */
+    fun tickClock() = _state.update { it.copy(clockMs = System.currentTimeMillis()) }
+
     init {
+        // 1.20.1: the finish time's clock lives here, not in the screen, so it keeps moving on its own.
+        viewModelScope.launch { while (true) { tickClock(); delay(30_000) } }
         // Changes made from the Android Auto screen show up here.
         viewModelScope.launch { repo.stops.collect { l -> _state.update { it.copy(stops = l) } } }
         // 1.16: last stop done, or the list cleared: ask Start/Continue or End shift.

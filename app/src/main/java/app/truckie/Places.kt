@@ -4,6 +4,7 @@ import android.content.Context
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
+import app.truckie.core.AddressMatch
 import app.truckie.core.Geo
 import app.truckie.core.LatLng
 import app.truckie.core.Photon
@@ -21,8 +22,15 @@ class Places(private val context: Context) {
     suspend fun search(text: String, near: LatLng?): List<Place> {
         Geo.parseCoordinates(text)?.let { return listOf(Place(text.trim(), it)) }
         val fromPhone = runCatching { phoneGeocoder(text) }.getOrDefault(emptyList())
-        if (fromPhone.isNotEmpty()) return fromPhone
-        return Photon.parse(Http.get(Photon.searchUrl(text, near)))
+        // 1.19.1: an answer without the house number that was said (street or suburb only) isn't
+        // good enough on its own: ask OpenStreetMap too, and put house-level answers first.
+        val house = AddressMatch.houseNumber(text)
+        if (fromPhone.isNotEmpty() && (house == null || fromPhone.any { AddressMatch.hasNumber(it.label, house) })) {
+            return AddressMatch.rank(text, fromPhone)
+        }
+        val fromOsm = if (fromPhone.isEmpty()) Photon.parse(Http.get(Photon.searchUrl(text, near)))
+        else runCatching { Photon.parse(Http.get(Photon.searchUrl(text, near))) }.getOrDefault(emptyList())
+        return AddressMatch.rank(text, (fromPhone + fromOsm).distinctBy { it.label })
     }
 
     @Suppress("DEPRECATION") // The listener version needs API 33; this runs off the main thread.

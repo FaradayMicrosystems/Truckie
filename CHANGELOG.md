@@ -5,6 +5,23 @@ once stable; Y goes up with every release, and a small fix may add a third numbe
 features, Z fixes and looks). Every change ships straight from `main`. Sections marked
 "experimental" are older test builds (letter e).
 
+## v1.19.1 — 2026-12-18
+
+- **Voice keeps the whole address.** Saying "258 Leitchs Road Brendale" sometimes sent you to the
+  middle of Leitchs Road or the middle of Brendale. Three causes, all fixed:
+  - The phone writes "St." / "Rd." or puts a full stop where you pause ("258 Leitchs Road.
+    Brendale."), and Truckie split there, so the suburb became a stop of its own. A full stop now
+    only starts a new stop when what follows looks like a new address (a number, "next", "pick
+    up"…), not a suburb, state or postcode.
+  - A longer pause made the phone hand over the street and the suburb as two separate bits. An
+    address that ends in a street type ("…Road", "…St") or is just a number now waits up to 6
+    seconds for the rest before it's added.
+  - When the lookup didn't know the house number it answered with the street or suburb only, and
+    Truckie saved that answer as the address, which is what Navigate sends to Google Maps / Waze.
+    Now answers with the house number you said come first (OpenStreetMap is asked too), and if
+    none has it Truckie keeps the address as you said it, so Maps / Waze find the house themselves.
+    The pin on Truckie's map is then only near it.
+
 ## v1.19 — 2026-12-18
 
 - **Shift readout on the map.** With a shift on, the map's navy top bar shows today's km, drive

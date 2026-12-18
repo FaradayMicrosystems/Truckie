@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 class DistanceToGoTest {
     @Test fun routeUrlKeepsOrderLngFirst() {
         val url = DistanceToGo.routeUrl(listOf(LatLng(-33.5, 151.25), LatLng(-33.6, 151.3)))
-        assertEquals("https://router.project-osrm.org/route/v1/driving/151.250000,-33.500000;151.300000,-33.600000?overview=false&steps=false", url)
+        assertEquals("https://router.project-osrm.org/route/v1/driving/151.250000,-33.500000;151.300000,-33.600000?overview=false&steps=false&continue_straight=false", url)
     }
 
     @Test fun readsTotalRoadDistance() {
@@ -25,11 +25,6 @@ class DistanceToGoTest {
         val there = Geo.haversineMeters(a, b) * 1.3
         assertEquals(there * 2, DistanceToGo.straightLineMeters(listOf(a, b, c)), 0.001)
         assertEquals(0.0, DistanceToGo.straightLineMeters(listOf(a)))
-    }
-
-    @Test fun kmToDoCarriesATenPercentBuffer() {
-        assertEquals(110_000.0, DistanceToGo.withBuffer(100_000.0), 0.001)
-        assertEquals("110 km", DistanceToGo.label(DistanceToGo.withBuffer(100_000.0), estimate = false))
     }
 
     @Test fun labels() {

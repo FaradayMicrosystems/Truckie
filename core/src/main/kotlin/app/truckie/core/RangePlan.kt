@@ -3,7 +3,7 @@ package app.truckie.core
 /**
  * 1.21 (Aurora, EV range): at Start/Continue the driver types the range the dash shows. Truckie takes
  * off the km driven since then (from the shift's GPS log) and walks the to-do stops in order, leg by
- * leg by road plus the 10% km buffer, and puts a "Charge here" line after the last stop that still
+ * leg by road (no buffer since 1.21.1), and puts a "Charge here" line after the last stop that still
  * leaves more than 30% of the typed range. It's an early nudge to start looking for a charger, not
  * the hard reserve. Works for any vehicle, because the reference is whatever the driver types.
  */
@@ -33,12 +33,12 @@ object RangePlan {
      * [legMeters] has one entry per to-do stop: the road metres to reach it from the one before
      * (the first from where you are, or 0 without GPS). Null when every stop fits above 30%.
      */
-    fun chargeLine(rangeKm: Int, kmLeftNow: Double, legMeters: List<Double>, buffer: Double = DistanceToGo.BUFFER): ChargeLine? {
+    fun chargeLine(rangeKm: Int, kmLeftNow: Double, legMeters: List<Double>): ChargeLine? {
         val floor = rangeKm * CHARGE_AT
         var left = kmLeftNow
         if (left < floor) return ChargeLine(-1, left)
         legMeters.forEachIndexed { i, m ->
-            val after = left - m * buffer / 1000.0
+            val after = left - m / 1000.0
             if (after < floor) return ChargeLine(i - 1, left)
             left = after
         }

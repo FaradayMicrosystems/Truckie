@@ -20,9 +20,9 @@ class RangePlanTest {
     }
 
     @Test fun lineAfterLastStopAbove30Percent() {
-        // 300 km typed: line where it would drop under 90 km. Legs of 100 km count as 110 with the buffer.
+        // 300 km typed: line where it would drop under 90 km.
         // 300 -> 190 (stop 0) -> 80 (stop 1, under 90): line under stop 0 with 190 left.
-        val line = RangePlan.chargeLine(300, 300.0, listOf(100_000.0, 100_000.0, 10_000.0))
+        val line = RangePlan.chargeLine(300, 300.0, listOf(110_000.0, 110_000.0, 10_000.0))
         assertEquals(RangePlan.ChargeLine(0, 190.0), line!!.copy(kmLeft = Math.round(line.kmLeft).toDouble()))
     }
 

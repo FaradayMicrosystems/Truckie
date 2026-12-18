@@ -9,11 +9,18 @@ import java.util.Locale
  * through every stop still to do, in the order on screen. Read-only, never tappable.
  */
 object DistanceToGo {
-    /** One OSRM route call through all the points in order; only the total distance is asked for. */
+    /**
+     * One OSRM route call through all the points in order; only the total distance is asked for.
+     * 1.21.1: continue_straight=false lets the route turn around at a stop. The car profile's default
+     * forbids a U-turn at every stop, so after each drop the route had to carry on and find a way
+     * back (a motorway the pin sat beside, a one-way, an industrial loop): Aurora saw 108 km to do
+     * for a 23 km run around the port. Optimize uses OSRM's table, which never had this, so the
+     * order was right while the km were not.
+     */
     fun routeUrl(points: List<LatLng>, base: String = "https://router.project-osrm.org"): String =
         "$base/route/v1/driving/" + points.joinToString(";") { p ->
             String.format(Locale.US, "%.6f,%.6f", p.lng, p.lat)
-        } + "?overview=false&steps=false"
+        } + "?overview=false&steps=false&continue_straight=false"
 
     /** Metres by road for the whole route in a [routeUrl] answer. */
     fun parseRouteMeters(json: String): Double {
@@ -21,15 +28,6 @@ object DistanceToGo {
         require(res.code == "Ok") { "OSRM answered ${res.code}" }
         return res.routes.firstOrNull()?.distance ?: error("OSRM sent no route")
     }
-
-    /**
-     * 1.20.3 (Aurora, EV range planning): the km to do shown is 10% more than the route, road or
-     * offline, because real driving (detours, missed turns, parking) runs a bit over the route and a
-     * reserve at day's end matters more than a tight number. Drive time is not padded by this.
-     */
-    const val BUFFER = 1.10
-
-    fun withBuffer(meters: Double): Double = meters * BUFFER
 
     /** Offline estimate: each leg's straight line times 1.3 (roads wind), the same factor Optimize uses. */
     fun straightLineMeters(points: List<LatLng>): Double =
